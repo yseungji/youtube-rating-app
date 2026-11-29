@@ -14,6 +14,7 @@ import androidx.core.content.ContextCompat;
 import androidx.core.widget.TextViewCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.example.viewit.ui.common.ProfileLinks;
 import com.example.viewit.R;
 import com.example.viewit.data.model.FirestorePaths;
 import com.example.viewit.data.model.Rating;
@@ -148,6 +149,8 @@ public class VideoDetailAdapter extends FirestorePagingAdapter<Rating, VideoDeta
             boundRatingId = ratingId;
             boundRating = rating;
             boundUid = rating.getUserId();
+            // 작성자를 누르면 그 사람 프로필로 (장주원)
+            ProfileLinks.bind(itemBinding.reviewAuthor.authorLink, boundUid);
             Context context = itemBinding.getRoot().getContext();
             timeText = rating.getCreatedAt() == null
                     ? context.getString(R.string.video_detail_review_unknown_time)

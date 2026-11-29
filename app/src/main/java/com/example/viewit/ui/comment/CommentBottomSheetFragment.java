@@ -502,6 +502,7 @@ public class CommentBottomSheetFragment extends BottomSheetDialogFragment {
                         final long score = rating.getScore();
                         final String reviewComment = rating.getComment();
                         final String authorUid = rating.getUserId();
+                        headerAdapter.setAuthorUid(authorUid);
 
                         // 작성자 프로필 조회 전에 별점·한줄평을 먼저 보여 준다.
                         bindOriginalReview(

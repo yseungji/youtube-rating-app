@@ -12,6 +12,7 @@ import androidx.core.content.ContextCompat;
 import androidx.core.widget.TextViewCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.example.viewit.ui.common.ProfileLinks;
 import com.example.viewit.R;
 import com.example.viewit.data.FeedPagingSamples;
 import com.example.viewit.data.FollowingFeedSamples;
@@ -124,6 +125,8 @@ class FeedViewHolder extends RecyclerView.ViewHolder {
             }
         };
         itemBinding.feedThumbnail.getRoot().setOnClickListener(clickListener);
+        // 작성자를 누르면 그 사람 프로필로 (샘플 평가는 실제 사람이 아니라 막는다) (장주원)
+        ProfileLinks.bind(itemBinding.feedAuthor.authorLink, pagingSample ? null : rating.getUserId());
         itemBinding.feedVideoTitle.setOnClickListener(clickListener);
         // 1) 좋아요 버튼 클릭
         itemBinding.feedActions.reviewActionLike.setOnClickListener(new View.OnClickListener() {

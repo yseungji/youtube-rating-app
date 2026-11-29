@@ -15,7 +15,11 @@ import com.example.viewit.databinding.ViewVideoPlayerBinding;
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants;
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer;
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.listeners.AbstractYouTubePlayerListener;
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.listeners.FullscreenListener;
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.options.IFramePlayerOptions;
+
+import kotlin.Unit;
+import kotlin.jvm.functions.Function0;
 
 // 앱 안 YouTube 플레이어 (4.2). 16:9 크기로, 화면이 멈추면 재생도 멈추고 화면이 끝나면 정리된다.
 // 퍼가기가 막혔거나 재생할 수 없는 영상이면 플레이어 대신 안내 문구와 "YouTube에서 보기" 버튼을 보여 준다.
@@ -30,12 +34,25 @@ public class VideoPlayerView extends FrameLayout {
         void onPlaybackStarted(@NonNull String videoId);
     }
 
+    // 플레이어의 전체화면 버튼을 눌렀을 때 / 전체화면에서 나왔을 때 알린다 (장주원).
+    // 전체화면 중에는 영상이 fullscreenView로 옮겨 가므로, 받는 쪽이 화면 가득한 곳에 붙여 줘야 보인다.
+    public interface OnFullscreenListener {
+        void onEnterFullscreen(@NonNull View fullscreenView);
+
+        void onExitFullscreen();
+    }
+
     private final ViewVideoPlayerBinding binding;
     private String videoId;
     private boolean initialized;
     private boolean playbackNotified;
     @Nullable
     private OnPlaybackStartedListener playbackStartedListener;
+    @Nullable
+    private OnFullscreenListener fullscreenListener;
+    // 전체화면 중일 때만 값이 있다. 부르면 플레이어가 전체화면을 끝내고 onExitFullscreen이 온다
+    @Nullable
+    private Function0<Unit> exitFullscreenAction;
 
     public VideoPlayerView(@NonNull Context context) {
         this(context, null);
@@ -59,6 +76,19 @@ public class VideoPlayerView extends FrameLayout {
         this.playbackStartedListener = listener;
     }
 
+    public void setOnFullscreenListener(@Nullable OnFullscreenListener listener) {
+        this.fullscreenListener = listener;
+    }
+
+    // 전체화면 중이면 끝내고 true. 전체화면이 아니면 아무것도 안 하고 false (뒤로 가기 처리용)
+    public boolean exitFullscreen() {
+        if (exitFullscreenAction == null) {
+            return false;
+        }
+        exitFullscreenAction.invoke();
+        return true;
+    }
+
     // 영상을 재생 대기 상태로 준비한다(자동 재생 안 함). 한 화면에서 한 번만 부른다.
     // owner의 수명에 맞춰 화면이 멈추면 일시정지, 화면이 끝나면 플레이어를 정리한다.
     public void load(@NonNull LifecycleOwner owner, @NonNull String videoId) {
@@ -68,11 +98,29 @@ public class VideoPlayerView extends FrameLayout {
         initialized = true;
         this.videoId = videoId;
         owner.getLifecycle().addObserver(binding.playerYoutube);
+        // 전체화면 버튼(fullscreen(1))을 켜면 리스너가 꼭 하나 있어야 한다 (없으면 라이브러리가 예외를 던짐)
+        binding.playerYoutube.addFullscreenListener(new FullscreenListener() {
+            @Override
+            public void onEnterFullscreen(@NonNull View fullscreenView, @NonNull Function0<Unit> exitFullscreen) {
+                exitFullscreenAction = exitFullscreen;
+                if (fullscreenListener != null) {
+                    fullscreenListener.onEnterFullscreen(fullscreenView);
+                }
+            }
+
+            @Override
+            public void onExitFullscreen() {
+                exitFullscreenAction = null;
+                if (fullscreenListener != null) {
+                    fullscreenListener.onExitFullscreen();
+                }
+            }
+        });
 
         IFramePlayerOptions options = new IFramePlayerOptions.Builder(getContext())
                 .controls(1)
                 .rel(0)          // 끝난 뒤 다른 채널의 추천 영상을 띄우지 않음
-                .fullscreen(0)   // 전체화면 버튼 숨김 (전체화면 처리는 아직 없음)
+                .fullscreen(1)   // 플레이어 오른쪽 아래 전체화면 버튼 표시 (장주원)
                 .build();
         binding.playerYoutube.initialize(new AbstractYouTubePlayerListener() {
             @Override

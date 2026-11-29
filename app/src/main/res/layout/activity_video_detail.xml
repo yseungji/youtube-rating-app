@@ -9,7 +9,7 @@
     android:focusable="true"
     android:focusableInTouchMode="true"
     android:orientation="vertical"
-    tools:context=".VideoDetailActivity">
+    tools:context=".ui.videodetail.VideoDetailActivity">
 
     <LinearLayout
         android:id="@+id/video_app_bar"
@@ -64,4 +64,13 @@
             android:clipToPadding="false"
             tools:listitem="@layout/item_review_detail" />
     </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+
+    <!-- 플레이어 전체화면 버튼을 누르면 영상이 이 자리로 옮겨 와 화면을 채운다 (장주원).
+         그동안 위의 앱바·플레이어·목록은 숨긴다 -->
+    <FrameLayout
+        android:id="@+id/video_fullscreen_container"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@android:color/black"
+        android:visibility="gone" />
 </LinearLayout>

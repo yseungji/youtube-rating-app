@@ -4,17 +4,20 @@ import static android.widget.Toast.LENGTH_SHORT;
 
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.util.Log;
 import android.view.Gravity;
+import android.view.OrientationEventListener;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.Toast;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.StringRes;
 import androidx.appcompat.app.AlertDialog;
@@ -112,6 +115,11 @@ public class VideoDetailActivity extends AppCompatActivity {
     // 나중에 보낸 요청보다 먼저 보낸 요청이 늦게 도착해 화면을 덮는 것을 막는다.
     private int publicStatisticsRequest;
     private boolean fullscreenMode;
+    // 플레이어 전체화면 버튼 (장주원): 버튼으로 들어간 전체화면인지, 들어가기 전에 세로였는지
+    private boolean playerFullscreen;
+    private boolean enteredFullscreenFromPortrait;
+    private OnBackPressedCallback fullscreenBackCallback;
+    private OrientationEventListener portraitReleaseListener;
     private final FirebaseFirestore db = FirebaseFirestore.getInstance();
     private final WatchLaterRepository watchLaterRepository = new WatchLaterRepository();
     private final Set<String> likeRequestsInFlight = new HashSet<>();
@@ -240,6 +248,7 @@ public class VideoDetailActivity extends AppCompatActivity {
                 watchHistoryRepository.recordWatch(startedVideoId);
             }
         });
+        setupPlayerFullscreen();
         binding.videoPlayer.load(this, videoId);
         // 가로 상태로 진입했을 때도 즉시 전체화면 레이아웃을 적용한다.
         applyFullscreenForOrientation(getResources().getConfiguration().orientation);
@@ -1119,6 +1128,7 @@ public class VideoDetailActivity extends AppCompatActivity {
         if (binding != null) {
             binding.publicRatingList.setAdapter(null);
         }
+        stopPortraitRelease();
         super.onDestroy();
     }
 
@@ -1136,13 +1146,17 @@ public class VideoDetailActivity extends AppCompatActivity {
         if (binding == null) {
             return;
         }
-        boolean landscape = orientation == Configuration.ORIENTATION_LANDSCAPE;
+        // 전체화면 버튼으로 들어간 동안은 세로·가로와 상관없이 전체화면으로 본다 (장주원)
+        boolean landscape = orientation == Configuration.ORIENTATION_LANDSCAPE || playerFullscreen;
         fullscreenMode = landscape;
 
         int chromeVisibility = landscape ? View.GONE : View.VISIBLE;
         binding.videoAppBar.setVisibility(chromeVisibility);
         binding.videoDivider.setVisibility(chromeVisibility);
         binding.publicRatingSwipeRefresh.setVisibility(chromeVisibility);
+        // 버튼 전체화면 중에는 영상이 video_fullscreen_container로 옮겨 가 있으므로 빈 플레이어 자리는 숨긴다
+        binding.videoPlayer.setVisibility(playerFullscreen ? View.GONE : View.VISIBLE);
+        binding.videoFullscreenContainer.setVisibility(playerFullscreen ? View.VISIBLE : View.GONE);
 
         ViewGroup.LayoutParams playerParams = binding.videoPlayer.getLayoutParams();
         playerParams.height = landscape
@@ -1164,6 +1178,97 @@ public class VideoDetailActivity extends AppCompatActivity {
             controller.show(WindowInsetsCompat.Type.systemBars());
         }
         ViewCompat.requestApplyInsets(binding.getRoot());
+    }
+
+    // ---------- 플레이어 전체화면 버튼 (장주원) ----------
+    // 가로로 돌리는 전체화면(위 applyFullscreenForOrientation)은 그대로 두고,
+    // 자동 회전이 꺼져 있어도 플레이어의 전체화면 버튼으로 가로 전체화면을 볼 수 있게 한다.
+
+    private void setupPlayerFullscreen() {
+        fullscreenBackCallback = new OnBackPressedCallback(false) {
+            @Override
+            public void handleOnBackPressed() {
+                // 전체화면 중 뒤로 가기는 화면을 닫지 않고 전체화면만 끝낸다
+                if (!binding.videoPlayer.exitFullscreen()) {
+                    exitPlayerFullscreen();
+                }
+            }
+        };
+        getOnBackPressedDispatcher().addCallback(this, fullscreenBackCallback);
+
+        binding.videoPlayer.setOnFullscreenListener(new VideoPlayerView.OnFullscreenListener() {
+            @Override
+            public void onEnterFullscreen(@NonNull View fullscreenView) {
+                enterPlayerFullscreen(fullscreenView);
+            }
+
+            @Override
+            public void onExitFullscreen() {
+                exitPlayerFullscreen();
+            }
+        });
+    }
+
+    private void enterPlayerFullscreen(@NonNull View fullscreenView) {
+        enteredFullscreenFromPortrait =
+                getResources().getConfiguration().orientation != Configuration.ORIENTATION_LANDSCAPE;
+        playerFullscreen = true;
+        stopPortraitRelease();
+        binding.videoFullscreenContainer.removeAllViews();
+        binding.videoFullscreenContainer.addView(fullscreenView, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        fullscreenBackCallback.setEnabled(true);
+        applyFullscreenForOrientation(getResources().getConfiguration().orientation);
+        // 휴대폰을 어느 쪽으로 눕혀도 가로로 보이게 고정한다
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+    }
+
+    private void exitPlayerFullscreen() {
+        if (!playerFullscreen) {
+            return;
+        }
+        playerFullscreen = false;
+        binding.videoFullscreenContainer.removeAllViews();
+        fullscreenBackCallback.setEnabled(false);
+        if (enteredFullscreenFromPortrait) {
+            // 세로에서 들어왔으면 세로로 돌아간다. 휴대폰을 아직 눕혀 들고 있어도 다시 가로가 되지 않게
+            // 세로로 잠가 두었다가, 휴대폰을 바로 세우면 잠금을 풀어 돌려서 보는 전체화면도 계속 쓸 수 있게 한다
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+            startPortraitRelease();
+        } else {
+            // 가로로 돌려 보던 중에 눌렀으면 원래대로 회전을 따른다
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+        }
+        applyFullscreenForOrientation(getResources().getConfiguration().orientation);
+    }
+
+    private void startPortraitRelease() {
+        if (portraitReleaseListener == null) {
+            portraitReleaseListener = new OrientationEventListener(this) {
+                @Override
+                public void onOrientationChanged(int degrees) {
+                    if (degrees == ORIENTATION_UNKNOWN) {
+                        return;
+                    }
+                    // 0도 = 휴대폰을 바로 세운 상태
+                    if (degrees <= 20 || degrees >= 340) {
+                        stopPortraitRelease();
+                        if (!playerFullscreen) {
+                            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+                        }
+                    }
+                }
+            };
+        }
+        if (portraitReleaseListener.canDetectOrientation()) {
+            portraitReleaseListener.enable();
+        }
+    }
+
+    private void stopPortraitRelease() {
+        if (portraitReleaseListener != null) {
+            portraitReleaseListener.disable();
+        }
     }
 
     private void makeToast(@StringRes int messageResId) {

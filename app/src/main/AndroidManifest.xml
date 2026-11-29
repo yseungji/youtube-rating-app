@@ -4,6 +4,8 @@
 
     <!-- YouTube Data API 호출, 썸네일 이미지 불러오기 -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 내 평가에 좋아요·댓글이 달리면 알림 (Android 13부터 사용자에게 허용을 물어본다) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- Android 11(API 30)+에서 카카오톡 패키지 공유 인텐트 조회 허용 -->
     <queries>
@@ -19,6 +21,23 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Viewit">
+
+        <!-- 받은 알림 목록 (피드 상단 종) -->
+        <activity
+            android:name=".ui.notification.NotificationsActivity"
+            android:exported="false" />
+
+        <!-- 푸시 받기: 내 평가에 좋아요·댓글 알림 (notification/ViewitMessagingService) -->
+        <service
+            android:name=".notification.ViewitMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="reactions" />
 
         <!-- 앱 시작 화면: 로그인 상태를 확인한 뒤 하단 5탭 표시 -->
         <activity

@@ -25,6 +25,9 @@ captures/
 # Firebase client config: obtain from the team project (see docs)
 **/google-services.json
 
+# Cloud Functions packages (npm install in functions/)
+functions/node_modules/
+
 # Server credentials and environment-specific secrets
 secrets/
 .env

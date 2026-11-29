@@ -52,12 +52,14 @@
                 android:layout_height="wrap_content"
                 android:text="@string/rate_filter_liked" />
 
+            <!-- 구독 채널은 카테고리 탭의 "구독 채널" 칩으로 옮겼다 (2026-11-29). 코드는 그대로 두고 칩만 숨긴다 -->
             <com.google.android.material.chip.Chip
                 android:id="@+id/chip_rate_subscribed"
                 style="@style/Widget.Viewit.Chip"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/rate_filter_subscribed" />
+                android:text="@string/rate_filter_subscribed"
+                android:visibility="gone" />
         </com.google.android.material.chip.ChipGroup>
 
         <!-- 섹션 제목 + 정렬 기준 (3개 탭 공통 구조) -->

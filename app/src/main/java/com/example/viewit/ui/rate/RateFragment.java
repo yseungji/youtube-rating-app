@@ -193,7 +193,8 @@ public class RateFragment extends Fragment {
         if (selectedTab == TAB_LIKED) {
             chipId = R.id.chip_rate_liked;
         } else if (selectedTab == TAB_SUBSCRIBED) {
-            chipId = R.id.chip_rate_subscribed;
+            // 구독 채널 칩은 숨겼다(카테고리 탭으로 옮김). 예전에 저장된 상태면 '앱에서 본'으로
+            selectedTab = TAB_WATCHED;
         }
         binding.rateTabChipGroup.check(chipId);
     }

@@ -55,6 +55,11 @@ Firestore
 |       |       |-- connectedAt: Timestamp           연동 시각, 연결 시 저장
 |       |       `-- updatedAt: Timestamp
 |       |
+|       |-- fcmTokens [푸시 알림 토큰, 본인 전용]
+|       |   `-- {FCM 토큰} [문서 ID = 기기 토큰]
+|       |       |-- platform: String                 "android"
+|       |       `-- updatedAt: Timestamp             앱을 켤 때·토큰이 바뀔 때 저장
+|       |
 |       |-- watchHistory [앱에서 본 영상]
 |       |   `-- {videoId}
 |       |       `-- lastWatchedAt: Timestamp         마지막 재생 시작 시각
@@ -222,7 +227,8 @@ Storage
 
 ### 접근 범위
 
-- `integrations`, `blockedUsers`, `ratingReadStates`와 `settings`의 다른 문서는 본인 전용입니다.
+- `integrations`, `blockedUsers`, `ratingReadStates`, `fcmTokens`와 `settings`의 다른 문서는 본인 전용입니다.
+- 푸시 알림 (2026-11-29): 서버 함수(`functions/index.js`)가 `ratings/{id}/likes/{uid}`·`ratings/{id}/comments/{id}` 생성을 보고, 평가 주인의 `fcmTokens` 전부로 data 메시지를 보냅니다. 자기 평가에 자기가 누른 것과 평가 주인이 차단한 사람의 반응은 보내지 않고, 폐기된 토큰은 함수가 지웁니다. 로그아웃하면 앱이 이 기기 토큰 문서를 지우고 토큰을 폐기합니다.
 - `settings/privacy`는 로그인한 사람이 읽을 수 있습니다 (다른 사람 프로필에 어떤 탭을 보여 줄지 정함). 쓰기는 본인만, 값은 `public` / `followers` / `private`.
 - 시청 기록(`watchHistory`)·나중에 보기(`watchLater`)는 각각의 공개 범위를 따릅니다. **값이 없으면 전체 공개**(2026-11-27 결정), `followers`는 `follows/{읽는 사람}_{주인}`이 있을 때, 주인이 읽는 사람을 차단했으면 못 읽습니다. 구독 채널은 8.2에서 붙입니다.
 - 비공개 평가와 그 하위 좋아요·댓글은 평가 작성자에게만 읽기를 허용합니다.
@@ -260,7 +266,7 @@ Storage
 3. 각자 자기 기능(평가 저장·수정·삭제, 좋아요, 댓글, 나중에 보기, 팔로우, 프로필 만들기·편집, 탈퇴) 확인
 4. 막히는 기능이 있으면 Logcat의 `PERMISSION_DENIED`를 공유하고, 급하면 1번의 백업으로 되돌리기
 - 탈퇴·평가 삭제 시 하위 컬렉션과 연결 데이터도 정리해야 합니다. 부모 문서 삭제만으로 하위 문서가 자동 삭제되지는 않습니다.
-- 탈퇴 정리 순서 (2026-11-27, 앱 `AccountRepository`): ① `ratings`에서 내 평가를 `RatingRepository.deleteRating`으로 하나씩 삭제(영상 집계 함께 갱신) ② `follows` 양방향, `users/{uid}`의 `watchLater`·`watchHistory`·`blockedUsers`·`ratingReadStates`·`settings`·`integrations`, Storage `profileImages/{uid}.jpg` ③ `users/{uid}`·`usernames/{username}` ④ Firebase 계정. 실패하면 멈추고, 다시 탈퇴하면 남은 것부터 지웁니다.
+- 탈퇴 정리 순서 (2026-11-27, 앱 `AccountRepository`): ① `ratings`에서 내 평가를 `RatingRepository.deleteRating`으로 하나씩 삭제(영상 집계 함께 갱신) ② `follows` 양방향, `users/{uid}`의 `watchLater`·`watchHistory`·`blockedUsers`·`ratingReadStates`·`settings`·`integrations`·`fcmTokens`, Storage `profileImages/{uid}.jpg` ③ `users/{uid}`·`usernames/{username}` ④ Firebase 계정. 실패하면 멈추고, 다시 탈퇴하면 남은 것부터 지웁니다.
 - 탈퇴해도 남는 것: 내가 다른 사람 평가에 남긴 좋아요·댓글(좋아요 문서에 작성자 필드가 없고, 댓글을 사람별로 찾으려면 컬렉션 그룹 색인이 필요), 다른 사람이 내 평가에 단 좋아요·댓글(평가가 없어져 규칙상 읽을 수 없음).
 - 내 활동(내가 좋아요한 리뷰·내가 쓴 댓글 목록)은 본인 전용입니다. 2026-11-28: 컬렉션 그룹 `comments`·`likes`를 `userId == 나`, `createdAt` 최신순으로 조회합니다(색인 `firestore.indexes.json`, 규칙 `{path=**}/comments`·`{path=**}/likes`는 본인 것만 읽기). 평가 좋아요는 이날부터 `userId`를 함께 저장해서, 그 전에 누른 좋아요는 목록에 나오지 않습니다.
 - Storage `profileImages/{uid}.jpg`는 로그인한 사용자만 읽고, 본인만 올리거나 바꿉니다. 이미지 형식과 크기(2MB 미만)도 Storage 규칙으로 제한합니다.

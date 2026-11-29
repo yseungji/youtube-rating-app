@@ -45,13 +45,13 @@
             android:importantForAccessibility="no"
             android:scaleType="centerCrop" />
 
-        <!-- 사진 배너 위 흰 막. 기본 배너일 때는 숨긴다 -->
+        <!-- 사진 배너 위 흰 막. 기본 배너일 때는 숨긴다 (INVISIBLE: 크기는 유지해서 켤 때 바로 보이게) -->
         <View
             android:id="@+id/profile_banner_veil"
             android:layout_width="match_parent"
             android:layout_height="@dimen/profile_banner_height"
             android:background="@drawable/bg_profile_banner_veil"
-            android:visibility="gone" />
+            android:visibility="invisible" />
 
         <!-- 사진 + 이름·숫자 + 소개 + 버튼. 위 72dp를 비워 사진 80dp 중 40dp가 배너에 걸치게 한다
              (상태바 높이만큼은 ProfileFragment가 더한다) -->

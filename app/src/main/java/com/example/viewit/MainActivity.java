@@ -1,22 +1,30 @@
 package com.example.viewit;
 
+import android.Manifest;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.MenuItem;
 import android.view.View;
 
 import androidx.activity.EdgeToEdge;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.viewpager2.widget.ViewPager2;
 
 import com.example.viewit.databinding.ActivityMainBinding;
+import com.example.viewit.notification.PushTokenRepository;
+import com.example.viewit.notification.ReactionNotifier;
 import com.example.viewit.ui.common.SystemBarInsets;
 import com.example.viewit.ui.category.CategoryFragment;
 import com.example.viewit.ui.feed.FeedFragment;
@@ -83,6 +91,11 @@ public class MainActivity extends AppCompatActivity {
         });
         getSupportFragmentManager().registerFragmentLifecycleCallbacks(tabTopInset, false);
 
+        // 푸시 알림(내 평가에 좋아요·댓글): 이 기기 토큰 저장 + Android 13부터는 알림 허용 묻기
+        ReactionNotifier.ensureChannel(this);
+        PushTokenRepository.registerCurrentToken();
+        askNotificationPermission();
+
         // 5탭 화면을 ViewPager2에 연결해 좌우 스와이프로 전환할 수 있게 한다.
         binding.mainPager.setAdapter(new MainPagerAdapter(this));
         binding.mainPager.registerOnPageChangeCallback(pageChangeCallback);
@@ -116,6 +129,18 @@ public class MainActivity extends AppCompatActivity {
             binding.mainPager.unregisterOnPageChangeCallback(pageChangeCallback);
         }
         super.onDestroy();
+    }
+
+    // 알림 허용 창 결과. 거절해도 앱은 그대로 쓰고, 알림만 안 보인다 (설정 앱에서 나중에 켤 수 있음)
+    private final ActivityResultLauncher<String> notificationPermission =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> { });
+
+    private void askNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS);
+        }
     }
 
     // 다른 화면(예: 프로필 빈 화면의 "영상 평가하기" 버튼)에서 하단 탭을 바꿀 때 쓴다.

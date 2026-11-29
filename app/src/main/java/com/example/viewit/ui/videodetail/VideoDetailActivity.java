@@ -6,6 +6,7 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
@@ -44,12 +45,16 @@ import com.example.viewit.data.WatchLaterRepository;
 import com.example.viewit.data.model.FirestorePaths;
 import com.example.viewit.data.model.Rating;
 import com.example.viewit.data.model.Video;
+import com.example.viewit.data.youtube.VideoExtras;
+import com.example.viewit.data.youtube.YouTubeApi;
+import com.example.viewit.data.youtube.YouTubeException;
 import com.example.viewit.databinding.ActivityVideoDetailBinding;
 import com.example.viewit.databinding.DialogRatingDeleteBinding;
 import com.example.viewit.databinding.ItemVideoDetailHeaderBinding;
 import com.example.viewit.databinding.ItemVideoDetailStatusBinding;
 import com.example.viewit.ui.comment.CommentBottomSheetFragment;
 import com.example.viewit.ui.common.DurationFormat;
+import com.example.viewit.ui.common.ViewCountFormat;
 import com.example.viewit.ui.common.VideoPlayerView;
 import com.example.viewit.ui.common.YouTubeErrorMessage;
 import com.example.viewit.ui.common.YouTubeLinks;
@@ -232,6 +237,7 @@ public class VideoDetailActivity extends AppCompatActivity {
         // 가로 상태로 진입했을 때도 즉시 전체화면 레이아웃을 적용한다.
         applyFullscreenForOrientation(getResources().getConfiguration().orientation);
         loadVideoInfo();
+        loadVideoExtras();
         RatingRepository repository = new RatingRepository();
 
         // 화면 진입 시 내 평가를 조회하도록 여기서 loadMyRating(); 호출.
@@ -929,6 +935,47 @@ public class VideoDetailActivity extends AppCompatActivity {
                 }
             }
         });
+    }
+
+    // 조회수·#해시태그는 계속 바뀌어서 Firestore에 두지 않고 YouTube에서 바로 받는다(1유닛, 앱이 켜져 있는 동안 메모리에 둠).
+    private void loadVideoExtras() {
+        YouTubeApi.getInstance().fetchVideoExtras(videoId, new YouTubeApi.Callback<VideoExtras>() {
+            @Override
+            public void onSuccess(VideoExtras extras) {
+                if (!isDestroyed()) {
+                    showVideoExtras(buildExtrasLine(extras));
+                }
+            }
+
+            @Override
+            public void onError(YouTubeException error) {
+                Log.w(TAG, "조회수·해시태그 조회 실패: " + error.getReason());
+                if (!isDestroyed()) {
+                    showVideoExtras("");
+                }
+            }
+        });
+    }
+
+    // "조회수 1.2만회 · #a #b #c". 조회수를 숨긴 영상이면 해시태그만, 둘 다 없으면 ""
+    private String buildExtrasLine(VideoExtras extras) {
+        String views = extras.getViewCount() == VideoExtras.UNKNOWN ? ""
+                : getString(R.string.video_detail_views, ViewCountFormat.format(this, extras.getViewCount()));
+        String tags = TextUtils.join(" ", extras.getHashtags());
+        if (views.isEmpty()) {
+            return tags;
+        }
+        return tags.isEmpty() ? views : getString(R.string.video_detail_stats, views, tags);
+    }
+
+    // 조회수·해시태그 한 줄 보여 주기 (빈 문자열이면 숨김)
+    private void showVideoExtras(String line) {
+        if(line.isEmpty())
+            headerBinding.videoStats.setVisibility(View.GONE);
+        else {
+            headerBinding.videoStats.setText(line);
+            headerBinding.videoStats.setVisibility(View.VISIBLE);
+        }
     }
 
     // setResult()는 결과를 준비하고, 종료될 때 원래 화면에 전달한다.

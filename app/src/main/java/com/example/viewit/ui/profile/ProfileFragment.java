@@ -12,6 +12,7 @@ import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.widget.PopupMenu;
 import android.widget.Toast;
 
@@ -80,6 +81,9 @@ public class ProfileFragment extends Fragment {
     private int statusBarHeight;   // 상태바 높이. 배너를 그만큼 위로 늘려 상태바 뒤까지 깐다 (Figma 05-D)
     private boolean bannerDark;    // 배너 맨 위가 어두운지 → 상태바 글씨를 흰색으로
     private boolean headerCollapsed;   // 프로필 상단이 다 접혀서 상태바 뒤가 흰 가림막인지
+    // 지금 배너에 걸린 영상 ID. 기본 배너면 "", 아직 없으면 null.
+    // 배너는 onResume·실시간 감지·탭 전환에서 거의 동시에 여러 번 불리므로, 같은 배너면 다시 그리지 않는다.
+    private String shownBannerVideoId;
 
     // 다른 사용자 프로필을 열 때
     public static ProfileFragment newInstance(String uid) {
@@ -126,6 +130,7 @@ public class ProfileFragment extends Fragment {
             }
         }).attach();
         setupStatusBarArea();
+        view.getViewTreeObserver().addOnPreDrawListener(layoutHealer);
         // 아래로 당기면 새로고침
         binding.profileRefresh.setOnRefreshListener(() -> refreshAll());
         listenProfile(profileUid);
@@ -440,6 +445,34 @@ public class ProfileFragment extends Fragment {
         SystemBarInsets.setDarkStatusBarBackground(requireActivity(), false);
     }
 
+    // ---------- 멈춘 레이아웃 풀기 ----------
+
+    // 프로필 탭(ViewPager2 페이지)으로 넘어오는 동안 레이아웃 요청이 중간(CoordinatorLayout)에서 끊기는 일이 있다.
+    // 그러면 그 아래 뷰들은 "다시 배치해 주세요" 표시만 남고 실제로는 배치되지 않는다
+    // (이름이 안 보이고, 평가 격자가 비고, 배너·흰 막이 옛 크기로 남음. 다른 탭을 눌러야 그제야 보임).
+    // 그릴 때마다 끊긴 곳이 있는지 보고, 있으면 그 바로 위에서 다시 요청해 다음 화면에 반영되게 한다.
+    private final ViewTreeObserver.OnPreDrawListener layoutHealer = () -> {
+        if (binding != null) {
+            requestLayoutAboveBreak(binding.profileName);
+            requestLayoutAboveBreak(binding.profilePager);
+        }
+        return true;
+    };
+
+    // view부터 위로 올라가며 "요청됨 → 요청 안 됨"으로 끊긴 부모를 찾아 거기서 다시 요청한다.
+    // 정상이라면 요청은 맨 위까지 이어지므로, 그린 직후에 끊긴 곳이 있으면 묻힌 요청이다.
+    private static void requestLayoutAboveBreak(View view) {
+        View child = view;
+        while (child.getParent() instanceof View) {
+            View parent = (View) child.getParent();
+            if (child.isLayoutRequested() && !parent.isLayoutRequested()) {
+                parent.requestLayout();
+                return;
+            }
+            child = parent;
+        }
+    }
+
     // ---------- 상태바 영역 (Figma 05-D: 배너가 상태바 뒤까지) ----------
 
     private void setupStatusBarArea() {
@@ -452,6 +485,16 @@ public class ProfileFragment extends Fragment {
             return insets;
         });
         SystemBarInsets.requestWhenAttached(binding.profileHeader);
+        // 탭(ViewPager2)으로 처음 들어올 때는 위 리스너가 한 박자 늦게 불려서, 그 사이 배너가 상태바 높이 없이
+        // 그려졌다가 다시 그려진다(흰 막 없이 사진만 보이다가 덮이는 깜빡임). 액티비티가 이미 아는 값으로 먼저 맞춘다.
+        WindowInsetsCompat rootInsets = ViewCompat.getRootWindowInsets(requireActivity().getWindow().getDecorView());
+        if (rootInsets != null) {
+            int top = rootInsets.getInsets(WindowInsetsCompat.Type.systemBars()).top;
+            if (top != statusBarHeight) {
+                statusBarHeight = top;
+                layoutUnderStatusBar();
+            }
+        }
 
         // 아래로 스크롤해 상단이 다 접히면 상태바 뒤를 흰 가림막으로 덮고 글씨는 검정으로
         binding.profileAppBar.addOnOffsetChangedListener((appBar, offset) -> {
@@ -635,7 +678,11 @@ public class ProfileFragment extends Fragment {
             userListener.remove();
             userListener = null;
         }
+        if (binding != null) {
+            binding.getRoot().getViewTreeObserver().removeOnPreDrawListener(layoutHealer);
+        }
         binding = null;
+        shownBannerVideoId = null;   // 화면을 다시 만들면 배너도 처음부터
     }
 
     private void showProfile(User user){
@@ -714,6 +761,15 @@ public class ProfileFragment extends Fragment {
 
     // 배너 위 버튼(연필·배너 추가)은 내 프로필에서만 보인다
     private void showPhotoBanner(String videoId){
+        binding.profileBannerEditButton.setVisibility(isMine ? View.VISIBLE : View.GONE);
+        binding.profileBannerAddButton.setVisibility(View.GONE);
+        if (TextUtils.isEmpty(videoId) || videoId.equals(shownBannerVideoId)) {
+            return;   // 이미 이 배너가 걸려 있음 → 다시 받으며 깜빡이지 않게
+        }
+        shownBannerVideoId = videoId;
+        // 흰 막은 사진이 실제로 그려질 때 같이 켠다 (사진 없이 막만, 막 없이 사진만 보이는 순간이 없게).
+        // GONE 이 아니라 INVISIBLE 로 숨긴다: 크기는 늘 잡혀 있어서 켤 때 레이아웃을 다시 할 필요가 없다
+        binding.profileBannerVeil.setVisibility(View.INVISIBLE);
         String url = "https://i.ytimg.com/vi/" + videoId + "/hqdefault.jpg";
         Glide.with(this)
             .load(url)
@@ -723,6 +779,9 @@ public class ProfileFragment extends Fragment {
                 @Override
                 public boolean onLoadFailed(@Nullable GlideException e, @Nullable Object model,
                                             @NonNull Target<Drawable> target, boolean isFirstResource) {
+                    if (videoId.equals(shownBannerVideoId)) {
+                        shownBannerVideoId = null;   // 다음에 다시 시도
+                    }
                     return false;
                 }
 
@@ -730,7 +789,11 @@ public class ProfileFragment extends Fragment {
                 public boolean onResourceReady(@NonNull Drawable resource, @NonNull Object model,
                                                Target<Drawable> target, @NonNull DataSource dataSource,
                                                boolean isFirstResource) {
-                    if (binding != null && resource instanceof BitmapDrawable) {
+                    if (binding == null) {
+                        return false;
+                    }
+                    binding.profileBannerVeil.setVisibility(View.VISIBLE);
+                    if (resource instanceof BitmapDrawable) {
                         bannerDark = isTopDark(((BitmapDrawable) resource).getBitmap());
                         applyStatusBarIcons();
                     }
@@ -738,17 +801,18 @@ public class ProfileFragment extends Fragment {
                 }
             })
             .into(binding.profileBanner);
-        binding.profileBannerVeil.setVisibility(View.VISIBLE);
-        binding.profileBannerEditButton.setVisibility(isMine ? View.VISIBLE : View.GONE);
-        binding.profileBannerAddButton.setVisibility(View.GONE);
     }
 
     private void showDefaultBanner() {
+        binding.profileBannerEditButton.setVisibility(View.GONE);
+        binding.profileBannerAddButton.setVisibility(isMine ? View.VISIBLE : View.GONE);
+        if ("".equals(shownBannerVideoId)) {
+            return;   // 이미 기본 배너
+        }
+        shownBannerVideoId = "";
         Glide.with(this).clear(binding.profileBanner);   // 이전 썸네일 지우기 → 바탕 그라데이션이 보임
         bannerDark = false;                              // 기본 배너는 연주황이라 글씨는 검정
         applyStatusBarIcons();
-        binding.profileBannerVeil.setVisibility(View.GONE);
-        binding.profileBannerEditButton.setVisibility(View.GONE);
-        binding.profileBannerAddButton.setVisibility(isMine ? View.VISIBLE : View.GONE);
+        binding.profileBannerVeil.setVisibility(View.INVISIBLE);
     }
 }

@@ -11,10 +11,12 @@ import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.example.viewit.MainActivity;
 import com.example.viewit.R;
 import com.example.viewit.data.VideoCachePolicy;
 import com.example.viewit.data.VideoRepository;
 import com.example.viewit.data.model.Video;
+import com.example.viewit.data.youtube.YouTubeAccountRepository;
 import com.example.viewit.data.youtube.YouTubeApi;
 import com.example.viewit.data.youtube.YouTubeException;
 import com.example.viewit.databinding.FragmentCategoryBinding;
@@ -29,6 +31,7 @@ import java.util.Map;
 // 위쪽 카테고리 칩을 고르면 그 카테고리 영상을 목록으로 보여 주고, 영상을 누르면 영상 상세로 간다.
 // - 인기순: 한국 YouTube 인기 차트. 30개씩 받고, 끝까지 내리면 다음 30개를 더 받는다
 // - 평점순: 우리 앱 공개 평가의 평균 별점이 높은 순 (평가 수 가중치는 나중에)
+// - 구독 채널 칩: YouTube 연동한 계정의 구독 채널 새 영상 (평가하기 탭에서 옮겨 옴, 같은 30분 캐시를 쓴다)
 public class CategoryFragment extends Fragment {
 
     private FragmentCategoryBinding binding;
@@ -39,6 +42,7 @@ public class CategoryFragment extends Fragment {
     private String currentCategoryId;
 
     private final VideoRepository videoRepository = new VideoRepository();
+    private final YouTubeAccountRepository youTubeAccountRepository = new YouTubeAccountRepository();
     // 인기순 다음 페이지 토큰. null이면 더 받을 게 없음(차트 끝이거나 평점순)
     private String nextPageToken;
     private boolean loadingMore;
@@ -57,6 +61,13 @@ public class CategoryFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
+        // 상단 돋보기 → 탐색 탭 (아래 탭 표시도 같이 옮겨진다)
+        binding.categorySearch.setOnClickListener(v -> {
+            if (getActivity() instanceof MainActivity) {
+                ((MainActivity) getActivity()).openTab(R.id.nav_search);
+            }
+        });
+
         adapter = new CategoryVideoAdapter(videos);
 
         binding.categoryList.setLayoutManager(new LinearLayoutManager(requireContext()));
@@ -66,32 +77,99 @@ public class CategoryFragment extends Fragment {
             if(checkIds.isEmpty()) return;
             Chip chip = chipGroup.findViewById(checkIds.get(0));
             currentCategoryId = (String) chip.getTag();
-            if(binding.categorySortGroup.getCheckedChipId() == R.id.chip_sort_popular)
-                loadPopular();
-            else if(binding.categorySortGroup.getCheckedChipId() == R.id.chip_sort_rating)
-                loadRating();
+            setSubscribedMode(isSubscribedChip());
+            reload(false);
         });
 
         binding.categorySortGroup.setOnCheckedStateChangeListener((chipGroup, checkIds) -> {
             if(checkIds.isEmpty()) return;
-            int checkedId = checkIds.get(0);
-            if(checkedId == R.id.chip_sort_popular) {
-                loadPopular();
-            }
-            else if(checkedId == R.id.chip_sort_rating) {
-                loadRating();
-            }
+            reload(false);
         });
 
-        binding.categoryRefresh.setOnRefreshListener(() -> {
-            if(binding.categorySortGroup.getCheckedChipId() == R.id.chip_sort_popular)
-                loadPopular();
-            else if( binding.categorySortGroup.getCheckedChipId() == R.id.chip_sort_rating)
-                loadRating();
-        });
+        binding.categoryRefresh.setOnRefreshListener(() -> reload(true));
 
         setupLoadMore();
         loadPopular();
+    }
+
+    // 지금 고른 칩·정렬에 맞게 목록을 다시 받는다. forceRefresh: 당겨서 새로고침 (구독 채널 30분 캐시 무시)
+    private void reload(boolean forceRefresh) {
+        if (isSubscribedChip()) {
+            loadSubscribed(forceRefresh);
+        } else if (binding.categorySortGroup.getCheckedChipId() == R.id.chip_sort_rating) {
+            loadRating();
+        } else {
+            loadPopular();
+        }
+    }
+
+    private boolean isSubscribedChip() {
+        return binding.categoryChipGroup.getCheckedChipId() == R.id.chip_category_subscribed;
+    }
+
+    // 구독 채널을 고르면 정렬 칩(인기순·평점순)은 의미가 없어서 숨긴다 (구독 영상은 최신 업로드순)
+    private void setSubscribedMode(boolean subscribed) {
+        if(subscribed)
+            binding.categorySortGroup.setVisibility(View.GONE);
+        else
+            binding.categorySortGroup.setVisibility(View.VISIBLE);
+    }
+
+    // 구독 채널: 연동 여부를 먼저 보고, 연동했으면 구독 채널 새 영상을 받는다.
+    // 메모리 캐시(30분)를 쓰므로 탭을 오가도 YouTube 사용량은 30분에 한 번만 든다
+    private void loadSubscribed(boolean forceRefresh) {
+        if (!binding.categoryRefresh.isRefreshing()) {
+            binding.categoryLoading.setVisibility(View.VISIBLE);
+        }
+        binding.categoryMessage.setVisibility(View.GONE);
+        nextPageToken = null;   // 구독 영상은 한 번에 받는다 (더 불러오기 없음)
+        loadingMore = false;
+        int request = ++requestId;
+
+        youTubeAccountRepository.isConnected().addOnSuccessListener(connected -> {
+            if (binding == null || request != requestId) {
+                return;
+            }
+            if (!Boolean.TRUE.equals(connected)) {
+                showVideos(new ArrayList<>(), request, getString(R.string.category_subscribed_connect));
+                return;
+            }
+            youTubeAccountRepository.loadSubscriptionVideos(requireContext(), forceRefresh,
+                    new YouTubeApi.Callback<List<Video>>() {
+                        @Override
+                        public void onSuccess(List<Video> result) {
+                            if (binding == null || request != requestId) {
+                                return;
+                            }
+                            showVideos(result, request, getString(R.string.category_subscribed_empty));
+                        }
+
+                        @Override
+                        public void onError(YouTubeException error) {
+                            if (binding == null || request != requestId) {
+                                return;
+                            }
+                            String message = error.getReason() == YouTubeException.Reason.AUTH_REQUIRED
+                                    ? getString(R.string.category_subscribed_connect)
+                                    : YouTubeErrorMessage.of(requireContext(), error);
+                            showVideos(new ArrayList<>(), request, message);
+                        }
+                    });
+        });
+    }
+
+    // 목록을 새로 채운다. 비었으면 emptyMessage. 우리 앱 별점도 붙인다
+    private void showVideos(List<Video> result, int request, String emptyMessage) {
+        hideLoading();
+        videos.clear();
+        videos.addAll(result);
+        adapter.notifyDataSetChanged();
+        binding.categoryList.scrollToPosition(0);
+        if (videos.isEmpty()) {
+            showMessage(emptyMessage);
+        } else {
+            attachRatings(new ArrayList<>(result), request);
+        }
     }
 
     // 지금 고른 카테고리의 인기 차트 첫 페이지를 받아 목록을 새로 채운다

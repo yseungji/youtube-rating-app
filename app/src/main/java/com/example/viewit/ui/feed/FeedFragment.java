@@ -25,6 +25,8 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import android.widget.Toast;
 
+import com.example.viewit.data.NotificationInboxRepository;
+import com.example.viewit.ui.notification.NotificationsActivity;
 import com.example.viewit.R;
 import com.example.viewit.ui.comment.CommentBottomSheetFragment;
 import com.example.viewit.ui.share.ShareRatingBottomSheetFragment;
@@ -35,6 +37,7 @@ import com.example.viewit.data.FeedPagingSamples;
 import com.example.viewit.data.FollowingFeedSamples;
 import com.example.viewit.data.VideoRepository;
 import com.example.viewit.data.model.FirestorePaths;
+import com.example.viewit.data.model.RatedVideoItem;
 import com.example.viewit.data.model.Rating;
 import com.example.viewit.data.model.User;
 import com.example.viewit.data.model.Video;
@@ -97,6 +100,14 @@ public class FeedFragment extends Fragment {
     private int feedRequestNumber;
     private final FeedRepository feedRepository = new FeedRepository();
     private final VideoRepository videoRepository = new VideoRepository();
+    private final NotificationInboxRepository notificationInbox = new NotificationInboxRepository();
+
+    // 피드 탭으로 돌아올 때마다 알림 종의 빨간 점을 다시 정한다
+    @Override
+    public void onResume() {
+        super.onResume();
+        refreshNotificationDot();
+    }
     private final FirebaseFirestore db = FirebaseFirestore.getInstance();
 
     // 카드 아이템 클릭 시 상세 화면으로 이동하는 공통 리스너
@@ -273,6 +284,11 @@ public class FeedFragment extends Fragment {
                     }
                 });
 
+        // 상단: 내 아이디, 종 → 받은 알림
+        showMyUsername();
+        binding.feedNotifications.setOnClickListener(v ->
+            startActivity(new Intent(requireContext(), NotificationsActivity.class)));
+
         //인기순 , 최신순을 변경하는 리스너
         binding.feedOrder.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -446,5 +462,44 @@ public class FeedFragment extends Fragment {
     // 로그 출력을 간결하게 관리하기 위한 메서드
     private void logDebug(String message) {
         Log.d(TAG, message);
+    }
+
+    // ---------- 상단 (아이디·알림 종) ----------
+
+    // 피드 맨 위 글자를 내 아이디(username)로 (인스타그램처럼 @ 없이). 못 불러오면 Viewit 그대로
+    private void showMyUsername() {
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        if (user == null) {
+            return;
+        }
+        FirebaseFirestore.getInstance().collection(FirestorePaths.USERS).document(user.getUid()).get()
+            .addOnSuccessListener(doc -> {
+                String name = doc.getString("username");
+                if (binding != null && name != null && !name.trim().isEmpty()) {
+                    binding.feedTitle.setText(name.trim());
+                }
+            });
+    }
+
+    // 피드로 돌아올 때마다: 마지막으로 알림을 연 뒤 새 반응이 있으면 종에 빨간 점
+    private void refreshNotificationDot() {
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        if (user == null || getContext() == null) {
+            return;
+        }
+        String uid = user.getUid();
+        notificationInbox.load(requireContext(), uid, new NotificationInboxRepository.Callback() {
+            @Override
+            public void onLoaded(@NonNull List<RatedVideoItem> items, @Nullable Date newest) {
+                if (binding == null || getContext() == null) return;
+                boolean unread = NotificationInboxRepository.hasUnread(requireContext(), uid, newest);
+                binding.feedNotificationsDot.setVisibility(unread ? View.VISIBLE : View.GONE);
+            }
+
+            @Override
+            public void onError(@NonNull Exception error) {
+                // 점만 못 띄울 뿐, 피드는 그대로
+            }
+        });
     }
 }

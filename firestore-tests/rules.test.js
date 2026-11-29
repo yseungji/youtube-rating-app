@@ -80,6 +80,13 @@ test('users: 하위 컬렉션 쓰기는 본인만, 연동·확인 상태는 읽�
   await assertFails(bob().doc('users/alice/integrations/youtube').get());
 });
 
+test('fcmTokens: 알림 토큰은 본인만 저장·읽기·삭제한다', async () => {
+  await assertSucceeds(alice().doc('users/alice/fcmTokens/tokenA').set({ platform: 'android', updatedAt: 1 }));
+  await assertFails(bob().doc('users/alice/fcmTokens/tokenA').get());
+  await assertFails(bob().doc('users/alice/fcmTokens/tokenB').set({ platform: 'android' }));
+  await assertSucceeds(alice().doc('users/alice/fcmTokens/tokenA').delete());
+});
+
 // ---------- 내 활동 (6.3): 컬렉션 그룹으로 내 댓글·좋아요 ----------
 
 test('내 활동: 내 댓글은 컬렉션 그룹으로 읽고, 남의 댓글은 못 읽는다', async () => {

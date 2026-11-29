@@ -33,47 +33,8 @@
         android:layout_height="@dimen/divider"
         android:background="@color/border_default" />
 
-    <!-- 원래 리뷰(원본 평가) 카드: 바텀시트 맨 위에 고정 표시 -->
-    <LinearLayout
-        android:id="@+id/comments_original_review"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/space_s"
-        android:background="@drawable/bg_share_preview_card"
-        android:orientation="vertical"
-        android:padding="@dimen/space_s"
-        android:visibility="gone">
-
-        <include
-            android:id="@+id/comments_original_author"
-            layout="@layout/view_author" />
-
-        <TextView
-            android:id="@+id/comments_original_rating"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_xs"
-            android:textAppearance="@style/TextAppearance.Viewit.Rating" />
-
-        <TextView
-            android:id="@+id/comments_original_comment"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_xs"
-            android:ellipsize="end"
-            android:maxLines="3"
-            android:textAppearance="@style/TextAppearance.Viewit.Body" />
-    </LinearLayout>
-
-    <View
-        android:id="@+id/comments_original_divider"
-        android:layout_width="match_parent"
-        android:layout_height="@dimen/divider"
-        android:layout_marginTop="@dimen/space_s"
-        android:background="@color/border_default"
-        android:visibility="gone" />
-
-    <!-- 가운데 가변 영역: 화면 크기·키보드 높이에 맞춰 남은 공간만 댓글 목록/빈 안내가 차지한다. -->
+    <!-- 가운데 가변 영역: 화면 크기·키보드 높이에 맞춰 남은 공간만 댓글 목록이 차지한다.
+         원본 리뷰 카드와 빈 목록·상태 안내는 목록 첫 줄(item_comment_header.xml)이라 댓글과 함께 스크롤된다. -->
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -86,42 +47,6 @@
             android:layout_height="match_parent"
             android:clipToPadding="false"
             android:paddingVertical="@dimen/space_s" />
-
-        <!-- 첫 댓글 빈 상태 안내 (댓글 없을 때) -->
-        <LinearLayout
-            android:id="@+id/comments_empty"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:gravity="center"
-            android:orientation="vertical"
-            android:paddingVertical="@dimen/space_l"
-            android:visibility="gone">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="아직 댓글이 없어요"
-                android:textAppearance="@style/TextAppearance.Viewit.Title" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/space_xs"
-                android:text="이 평가에 대한 생각을 남겨보세요."
-                android:textAppearance="@style/TextAppearance.Viewit.Body.Secondary" />
-        </LinearLayout>
-
-        <!-- 댓글 목록 상태 안내 (로딩·오류 등) -->
-        <TextView
-            android:id="@+id/comments_status"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_gravity="top|center_horizontal"
-            android:gravity="center"
-            android:paddingVertical="@dimen/space_m"
-            android:text="@string/comments_loading"
-            android:textAppearance="@style/TextAppearance.Viewit.Body.Secondary"
-            android:visibility="gone" />
     </FrameLayout>
 
     <!-- 답글 남기는 중 안내 바 (기본: gone, X버튼으로 취소) -->

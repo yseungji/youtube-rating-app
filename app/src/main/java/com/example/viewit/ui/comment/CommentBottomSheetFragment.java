@@ -21,6 +21,7 @@ import androidx.annotation.Nullable;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.recyclerview.widget.ConcatAdapter;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.example.viewit.R;
@@ -81,6 +82,7 @@ public class CommentBottomSheetFragment extends BottomSheetDialogFragment {
     private String initialReviewComment;
 
     private CommentAdapter adapter;
+    private final CommentHeaderAdapter headerAdapter = new CommentHeaderAdapter();   // 목록 맨 위 원본 리뷰 줄
     private final FirebaseFirestore db = FirebaseFirestore.getInstance();
     private final Set<String> commentLikeInFlight = new HashSet<>();
 
@@ -89,9 +91,8 @@ public class CommentBottomSheetFragment extends BottomSheetDialogFragment {
     private String targetAuthorName = null;      // 답글 대상자 표시 이름
     private String targetUsername = null;        // 답글 대상자 아이디 (@아이디 언급용)
 
-    // 키보드가 올라오면 원본 리뷰 카드를 숨겨 댓글 목록 자리를 넓히고, 보던 댓글로 스크롤한다.
+    // 키보드가 올라오면 보던 댓글로 스크롤한다. (원본 리뷰는 목록 첫 줄이라 함께 스크롤되어 올라간다)
     private boolean keyboardVisible = false;
-    private boolean hasOriginalReview = false;   // 원본 리뷰를 채웠는지 (키보드가 내려가면 다시 보여 줄지)
     private String replyFocusId = null;          // 답글 버튼을 누른 댓글 ID (키보드가 올라오면 그 줄로)
     private String scrollToCommentId = null;     // 방금 등록한 댓글 ID (목록을 다시 읽은 뒤 그 줄로)
     private List<Comment> shownComments = new ArrayList<>();
@@ -181,7 +182,10 @@ public class CommentBottomSheetFragment extends BottomSheetDialogFragment {
                 == Configuration.ORIENTATION_LANDSCAPE;
         int usableHeight = Math.max(0, parentHeight - statusBarTop - bottomInset);
         int targetHeight;
-        if (imeVisible || isLandscape) {
+        if (imeVisible) {
+            // 키보드가 열리면 키보드 위 공간을 다 쓴다 (틈을 두면 시트와 키보드 사이에 회색 줄이 보임)
+            targetHeight = usableHeight + bottomInset;
+        } else if (isLandscape) {
             int topGap = Math.round(12 * getResources().getDisplayMetrics().density);
             targetHeight = Math.max(0, usableHeight - topGap) + bottomInset;
         } else {
@@ -238,21 +242,13 @@ public class CommentBottomSheetFragment extends BottomSheetDialogFragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
-        // 시스템 하단 내비게이션 바·키보드 인셋을 반영해 어떤 기기에서도 댓글 입력창이 바닥에 잘리지 않게 한다.
-        final int baseLeft = view.getPaddingLeft();
-        final int baseTop = view.getPaddingTop();
-        final int baseRight = view.getPaddingRight();
-        final int baseBottom = view.getPaddingBottom();
+        // 상태 바·내비게이션 바·키보드 높이는 바텀시트 바깥 틀(BottomSheetDialog 의 container)이 이미 비켜 준다.
+        // 여기서 한 번 더 여백을 주면 두 번 빠져서 키보드를 열 때 시트 안이 텅 빈다.
+        // 그래서 여기서는 키보드가 열렸는지만 보고 시트 높이와 스크롤만 맞춘다.
         ViewCompat.setOnApplyWindowInsetsListener(view, (v, insets) -> {
-            Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-            Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
             boolean imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime());
-
-            int bottomInset = Math.max(bars.bottom, ime.bottom);
-            v.setPadding(baseLeft, baseTop, baseRight, baseBottom + bottomInset);
             if (imeVisible != keyboardVisible) {
                 keyboardVisible = imeVisible;
-                updateOriginalReviewVisibility();
                 if (imeVisible) {
                     scrollToFocusedComment();
                 }
@@ -263,7 +259,7 @@ public class CommentBottomSheetFragment extends BottomSheetDialogFragment {
                 FrameLayout bottomSheet = dialog.findViewById(
                         com.google.android.material.R.id.design_bottom_sheet);
                 if (bottomSheet != null) {
-                    applyBottomSheetHeight(bottomSheet, bars.top, bottomInset, imeVisible);
+                    applyBottomSheetHeight(bottomSheet, 0, 0, imeVisible);
                 }
             }
             return insets;
@@ -301,7 +297,8 @@ public class CommentBottomSheetFragment extends BottomSheetDialogFragment {
                 toggleCommentLike(comment);
             }
         });
-        binding.commentsList.setAdapter(adapter);
+        // 원본 리뷰 줄 + 댓글 목록을 한 RecyclerView에 이어 붙인다.
+        binding.commentsList.setAdapter(new ConcatAdapter(headerAdapter, adapter));
 
         // 1) 답글 취소 (X 버튼 클릭 리스너)
         binding.replyTargetCancel.setOnClickListener(new View.OnClickListener() {
@@ -436,28 +433,15 @@ public class CommentBottomSheetFragment extends BottomSheetDialogFragment {
         String safeName = TextUtils.isEmpty(authorName)
                 ? context.getString(R.string.comments_unknown_author)
                 : authorName.trim();
-        binding.commentsOriginalAuthor.authorName.setText(safeName);
-        binding.commentsOriginalAuthor.authorAvatar.setText(
-                safeName.substring(0, safeName.offsetByCodePoints(0, 1)));
-        binding.commentsOriginalAuthor.authorMeta.setText(authorMeta == null ? "" : authorMeta);
-        binding.commentsOriginalRating.setText(context.getString(
-                R.string.video_detail_review_score, RatingFormat.stars(score), score));
         String trimmedComment = comment == null ? "" : comment.trim();
-        binding.commentsOriginalComment.setText(trimmedComment.isEmpty()
-                ? context.getString(R.string.comments_original_review_no_comment)
-                : trimmedComment);
-        hasOriginalReview = true;
-        updateOriginalReviewVisibility();
-    }
-
-    // 원본 리뷰 카드: 채워져 있고 키보드가 내려가 있을 때만 보인다.
-    private void updateOriginalReviewVisibility() {
-        if (binding == null) {
-            return;
-        }
-        int visibility = hasOriginalReview && !keyboardVisible ? View.VISIBLE : View.GONE;
-        binding.commentsOriginalReview.setVisibility(visibility);
-        binding.commentsOriginalDivider.setVisibility(visibility);
+        headerAdapter.setReview(
+                safeName,
+                safeName.substring(0, safeName.offsetByCodePoints(0, 1)),
+                authorMeta,
+                context.getString(R.string.video_detail_review_score, RatingFormat.stars(score), score),
+                trimmedComment.isEmpty()
+                        ? context.getString(R.string.comments_original_review_no_comment)
+                        : trimmedComment);
     }
 
     // 키보드가 올라올 때: 답글 중이면 누른 댓글로, 아니면 맨 아래(새 댓글이 붙는 자리)로 스크롤
@@ -467,7 +451,7 @@ public class CommentBottomSheetFragment extends BottomSheetDialogFragment {
         }
         int position = findCommentPosition(replyFocusId);
         if (position < 0) {
-            position = shownComments.size() - 1;
+            position = headerAdapter.getItemCount() + shownComments.size() - 1;
         }
         final int target = position;
         binding.commentsList.post(() -> {
@@ -477,13 +461,14 @@ public class CommentBottomSheetFragment extends BottomSheetDialogFragment {
         });
     }
 
+    // 목록(RecyclerView) 안에서의 위치. 맨 위 원본 리뷰 줄만큼 한 칸 밀린다.
     private int findCommentPosition(@Nullable String commentId) {
         if (TextUtils.isEmpty(commentId)) {
             return -1;
         }
         for (int i = 0; i < shownComments.size(); i++) {
             if (commentId.equals(shownComments.get(i).getId())) {
-                return i;
+                return headerAdapter.getItemCount() + i;
             }
         }
         return -1;
@@ -623,8 +608,7 @@ public class CommentBottomSheetFragment extends BottomSheetDialogFragment {
     private void loadComments() {
         if (ratingId == null || ratingId.isEmpty()) return;
 
-        binding.commentsStatus.setVisibility(View.VISIBLE);
-        binding.commentsStatus.setText(R.string.comments_loading);
+        headerAdapter.setStatus(R.string.comments_loading);
 
         db.collection(FirestorePaths.RATINGS).document(ratingId)
                 .collection(FirestorePaths.COMMENTS)
@@ -634,7 +618,7 @@ public class CommentBottomSheetFragment extends BottomSheetDialogFragment {
                     @Override
                     public void onSuccess(QuerySnapshot snapshot) {
                         if (binding == null) return;
-                        binding.commentsStatus.setVisibility(View.GONE);
+                        headerAdapter.setStatus(0);
 
                         List<Comment> rawComments = new ArrayList<>();
                         for (DocumentSnapshot doc : snapshot.getDocuments()) {
@@ -666,13 +650,7 @@ public class CommentBottomSheetFragment extends BottomSheetDialogFragment {
                             checkUserLikeStatus(comment);
                         }
 
-                        if (sorted.isEmpty()) {
-                            binding.commentsList.setVisibility(View.GONE);
-                            binding.commentsEmpty.setVisibility(View.VISIBLE);
-                        } else {
-                            binding.commentsEmpty.setVisibility(View.GONE);
-                            binding.commentsList.setVisibility(View.VISIBLE);
-                        }
+                        headerAdapter.setShowEmpty(sorted.isEmpty());
                         Log.d(TAG, "댓글 목록 로드 성공: ratingId=" + ratingId + ", count=" + sorted.size());
                     }
                 })
@@ -680,8 +658,7 @@ public class CommentBottomSheetFragment extends BottomSheetDialogFragment {
                     @Override
                     public void onFailure(@NonNull Exception error) {
                         if (binding == null) return;
-                        binding.commentsStatus.setVisibility(View.VISIBLE);
-                        binding.commentsStatus.setText(R.string.comments_load_error);
+                        headerAdapter.setStatus(R.string.comments_load_error);
                         Log.e(TAG, "댓글 목록 로드 실패", error);
                     }
                 });

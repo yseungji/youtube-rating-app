@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 설정 → 내 활동 (6.3). ← + 제목, 탭 [좋아요한 평가 | 내가 쓴 댓글], 영상 한 줄(item_video_row) 목록 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/main"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg_surface"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/app_bar_height"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="@dimen/space_xs">
+
+        <include
+            android:id="@+id/activity_back"
+            layout="@layout/view_back_button" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/space_xs"
+            android:layout_weight="1"
+            android:text="@string/my_activity_title"
+            android:textAppearance="@style/TextAppearance.Viewit.Heading" />
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/divider"
+        android:background="@color/border_default" />
+
+    <com.google.android.material.tabs.TabLayout
+        android:id="@+id/activity_tabs"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/profile_tab_height"
+        android:background="@color/bg_surface"
+        app:tabGravity="fill"
+        app:tabIndicatorColor="@color/text_primary"
+        app:tabIndicatorFullWidth="true"
+        app:tabIndicatorHeight="2dp"
+        app:tabMode="fixed"
+        app:tabSelectedTextColor="@color/tab_selected"
+        app:tabTextAppearance="@style/TextAppearance.Viewit.Body.Strong"
+        app:tabTextColor="@color/tab_unselected" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/divider"
+        android:background="@color/border_default" />
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/activity_list"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            tools:listitem="@layout/item_video_row" />
+
+        <TextView
+            android:id="@+id/activity_empty"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:paddingHorizontal="@dimen/space_xxl"
+            android:paddingTop="56dp"
+            android:textAppearance="@style/TextAppearance.Viewit.Body.Secondary"
+            android:visibility="gone"
+            tools:text="@string/my_activity_empty_liked"
+            tools:visibility="visible" />
+
+        <ProgressBar
+            android:id="@+id/activity_loading"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="56dp"
+            android:visibility="gone" />
+    </FrameLayout>
+</LinearLayout>

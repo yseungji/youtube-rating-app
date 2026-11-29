@@ -27,6 +27,15 @@
             android:layout_marginTop="@dimen/space_s"
             android:textAppearance="@style/TextAppearance.Viewit.Body.Secondary" />
 
+        <!-- 조회수 · #해시태그 (VideoDetailActivity.showVideoExtras). 받기 전·못 받으면 숨김 -->
+        <TextView
+            android:id="@+id/video_stats"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_xs"
+            android:textAppearance="@style/TextAppearance.Viewit.Body.Secondary"
+            android:visibility="gone" />
+
         <TextView
             android:id="@+id/video_id"
             android:layout_width="match_parent"

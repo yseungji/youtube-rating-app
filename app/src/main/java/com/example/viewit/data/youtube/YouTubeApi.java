@@ -29,6 +29,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.concurrent.ExecutorService;
@@ -72,6 +73,8 @@ public final class YouTubeApi {
     private final ExecutorService channelExecutor = Executors.newFixedThreadPool(6);
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final String apiKey;
+    // 영상 상세의 조회수·해시태그. 앱이 켜져 있는 동안 같은 영상은 다시 받지 않는다 (할당량 절약)
+    private final Map<String, VideoExtras> extrasCache = new ConcurrentHashMap<>();
 
     private YouTubeApi(String apiKey) {
         this.apiKey = apiKey;
@@ -114,6 +117,55 @@ public final class YouTubeApi {
                 mainHandler.post(() -> callback.onError(e));
             }
         });
+    }
+
+    // 영상 상세에 보여 줄 조회수와 업로더가 쓴 #해시태그(제목·설명에서). 요청 1번 = 1유닛.
+    // 조회수는 계속 바뀌어서 Firestore에 저장하지 않고, 앱이 켜져 있는 동안만 메모리에 둔다. 없는 영상이면 NOT_FOUND
+    public void fetchVideoExtras(@NonNull String videoId, @NonNull Callback<VideoExtras> callback) {
+        VideoExtras cached = extrasCache.get(videoId);
+        if (cached != null) {
+            callback.onSuccess(cached);
+            return;
+        }
+        executor.execute(() -> {
+            try {
+                VideoExtras extras = fetchVideoExtrasBlocking(videoId);
+                extrasCache.put(videoId, extras);
+                mainHandler.post(() -> callback.onSuccess(extras));
+            } catch (YouTubeException e) {
+                mainHandler.post(() -> callback.onError(e));
+            }
+        });
+    }
+
+    private VideoExtras fetchVideoExtrasBlocking(String videoId) throws YouTubeException {
+        requireApiKey();
+        String url = Uri.parse(VIDEOS_URL).buildUpon()
+                .appendQueryParameter("part", "snippet,statistics")
+                .appendQueryParameter("id", videoId)
+                .appendQueryParameter("fields", "items(snippet(title,description),statistics/viewCount)")
+                .appendQueryParameter("key", apiKey)
+                .build()
+                .toString();
+        JSONArray items = get(url).optJSONArray("items");
+        JSONObject item = items == null ? null : items.optJSONObject(0);
+        if (item == null) {
+            throw new YouTubeException(YouTubeException.Reason.NOT_FOUND, "영상을 찾을 수 없습니다: " + videoId);
+        }
+        JSONObject snippet = item.optJSONObject("snippet");
+        JSONObject statistics = item.optJSONObject("statistics");
+        long views = VideoExtras.UNKNOWN;
+        if (statistics != null && statistics.has("viewCount")) {
+            // 숫자가 문자열로 온다 ("12345"). 업로더가 조회수를 숨기면 필드가 없다
+            try {
+                views = Long.parseLong(statistics.optString("viewCount"));
+            } catch (NumberFormatException ignored) {
+                views = VideoExtras.UNKNOWN;
+            }
+        }
+        List<String> hashtags = snippet == null ? new ArrayList<>()
+                : VideoExtras.parseHashtags(snippet.optString("title"), snippet.optString("description"));
+        return new VideoExtras(views, hashtags);
     }
 
     // 인기 차트 한 페이지. nextPageToken이 null이면 차트의 끝 (KR 기준 전체 200개, 카테고리마다 더 적음)

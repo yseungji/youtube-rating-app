@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 설정 → 내 활동 (6.3): 좋아요한 평가 / 내가 쓴 댓글 -->
+<resources>
+    <string name="my_activity_title">좋아요·댓글</string>
+    <string name="my_activity_tab_liked">좋아요한 평가</string>
+    <string name="my_activity_tab_comments">내가 쓴 댓글</string>
+    <!-- ★★★★☆ 4점 · 3일 전 좋아요 -->
+    <string name="my_activity_liked_meta">%1$s %2$d점 · %3$s 좋아요</string>
+    <!-- “재밌어요” · 3일 전 -->
+    <string name="my_activity_comment_meta">“%1$s” · %2$s</string>
+    <string name="my_activity_empty_liked">아직 좋아요한 평가가 없어요</string>
+    <string name="my_activity_empty_comments">아직 쓴 댓글이 없어요</string>
+    <string name="my_activity_load_failed">목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요</string>
+</resources>

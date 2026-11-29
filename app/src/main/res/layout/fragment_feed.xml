@@ -1,25 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 피드: 고정 제목·목록 선택 영역 아래에서 게시글 전체를 RecyclerView로 재사용한다. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/bg_surface"
     android:orientation="vertical">
 
-    <!-- 상단: viewit 로고 글자 + [최신순] (Figma B · 인스타식) -->
+    <!-- 상단: [내 아이디] ...... [최신순] [종 → 받은 알림] -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="@dimen/app_bar_height"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="@dimen/screen_padding">
+        android:paddingStart="@dimen/screen_padding"
+        android:paddingEnd="@dimen/space_s">
 
+        <!-- 내 아이디(username, @ 없이). 불러오기 전·없으면 Viewit -->
         <TextView
             android:id="@+id/feed_title"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
             android:text="@string/feed_logo"
             android:textAppearance="@style/TextAppearance.Viewit.Display" />
 
@@ -32,6 +37,33 @@
             android:contentDescription="@string/feed_order_description"
             android:text="@string/feed_order_latest"
             android:textColor="@color/text_primary" />
+
+        <!-- 종: 받은 알림(NotificationsActivity). 마지막으로 연 뒤 새 알림이 있으면 빨간 점 -->
+        <FrameLayout
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="@dimen/space_xs">
+
+            <Button
+                android:id="@+id/feed_notifications"
+                style="@style/Widget.Viewit.IconButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:contentDescription="@string/notifications_open"
+                app:icon="@drawable/ic_bell"
+                app:iconSize="24dp"
+                app:iconTint="@color/text_primary" />
+
+            <View
+                android:id="@+id/feed_notifications_dot"
+                android:layout_width="8dp"
+                android:layout_height="8dp"
+                android:layout_gravity="top|end"
+                android:layout_marginTop="12dp"
+                android:layout_marginEnd="12dp"
+                android:background="@drawable/bg_dot_new"
+                android:visibility="gone" />
+        </FrameLayout>
     </LinearLayout>
 
     <View

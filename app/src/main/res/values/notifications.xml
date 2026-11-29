@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 받은 알림 (피드 상단 종 → NotificationsActivity) -->
+<resources>
+    <string name="notifications_title">알림</string>
+    <string name="notifications_open">받은 알림 보기</string>
+    <string name="notifications_like_title">%1$s님이 내 평가를 좋아해요</string>
+    <string name="notifications_comment_title">%1$s님이 내 평가에 댓글을 남겼어요</string>
+    <!-- 영상 제목 · 3분 전 -->
+    <string name="notifications_like_meta">%1$s · %2$s</string>
+    <!-- “재밌어요” · 3분 전 -->
+    <string name="notifications_comment_meta">“%1$s” · %2$s</string>
+    <string name="notifications_someone">누군가</string>
+    <string name="notifications_empty">아직 받은 알림이 없어요\n내 평가에 좋아요나 댓글이 달리면 여기에 보여요</string>
+    <string name="notifications_load_failed">알림을 불러오지 못했어요. 당겨서 다시 시도해 주세요</string>
+</resources>

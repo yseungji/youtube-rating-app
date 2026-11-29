@@ -10,6 +10,10 @@
     <string name="topic_footnote">YouTube 영상 카테고리 기준 · 나중에 설정에서 바꿀 수 있어요</string>
     <string name="topic_next">다음</string>
     <string name="topic_next_count">다음 (%1$d개 선택)</string>
+    <!-- 설정 → 관심 주제 (편집 모드) -->
+    <string name="topic_edit_subtitle">고른 주제는 평가자 추천에 쓰여요. 3개 이상 골라 주세요</string>
+    <string name="topic_save_count">저장 (%1$d개 선택)</string>
+    <string name="topic_saved">관심 주제를 바꿨어요</string>
     <string name="topic_save_failed">관심 주제를 저장하지 못했어요. 다시 시도해 주세요</string>
     <string name="topic_travel">여행·이벤트</string>
     <string name="topic_people">인물·블로그</string>

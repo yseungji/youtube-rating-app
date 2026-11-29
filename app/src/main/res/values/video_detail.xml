@@ -39,4 +39,9 @@
     <string name="video_detail_delete_dialog_title">내 평가를 삭제할까요?</string>
     <string name="video_detail_delete_dialog_message">삭제한 평가는 되돌릴 수 없어요.</string>
     <dimen name="video_detail_delete_dialog_max_width">342dp</dimen>
+    <!-- 채널 이름 아래 한 줄: 조회수 · #해시태그 (YouTube에서 바로 받음) -->
+    <string name="video_detail_views">조회수 %1$s회</string>
+    <string name="video_detail_stats">%1$s · %2$s</string>
+    <string name="count_man">%1$s만</string>
+    <string name="count_eok">%1$s억</string>
 </resources>

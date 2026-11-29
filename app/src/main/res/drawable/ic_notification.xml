@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 알림 상태바 아이콘: 앱 마크(안테나 TV)를 한 가지 색으로 단순하게. 상태바 아이콘은 모양(투명도)만 쓰인다 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M8.3,2.3 L11.3,5.5 L12.7,5.5 L15.7,2.3 L16.8,3.3 L14.6,5.5 L18,5.5 C19.66,5.5 21,6.84 21,8.5 L21,17 C21,18.66 19.66,20 18,20 L6,20 C4.34,20 3,18.66 3,17 L3,8.5 C3,6.84 4.34,5.5 6,5.5 L9.4,5.5 L7.2,3.3 Z" />
+</vector>

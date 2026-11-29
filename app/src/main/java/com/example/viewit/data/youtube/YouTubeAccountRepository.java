@@ -4,6 +4,8 @@ import android.accounts.Account;
 import android.app.Activity;
 import android.app.PendingIntent;
 import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.text.TextUtils;
 
@@ -15,6 +17,7 @@ import androidx.annotation.Nullable;
 
 import com.example.viewit.data.model.FirestorePaths;
 import com.example.viewit.data.model.Video;
+import com.google.android.gms.auth.GoogleAuthUtil;
 import com.google.android.gms.auth.api.identity.AuthorizationRequest;
 import com.google.android.gms.auth.api.identity.AuthorizationResult;
 import com.google.android.gms.auth.api.identity.Identity;
@@ -33,6 +36,8 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 // YouTube 계정 연동 (6.3). 연동·해제와, 연동한 계정의 구독 채널 새 영상·좋아요 영상 불러오기.
 //
@@ -41,6 +46,8 @@ import java.util.Map;
 //   (한 번 허용했으면 창 없이 바로 나온다).
 // - Firestore에는 users/{uid}/integrations/youtube { connected, connectedAt, updatedAt } 만 남긴다.
 // - 결과는 YouTubeLimits.CACHE_MILLIS 동안 메모리에 두고 다시 쓴다 (할당량 절약).
+// - Google Play 서비스는 받은 토큰을 기기에 보관한다. 해제하면서 Google 쪽 권한을 취소해도 기기에는 옛 토큰이 남아,
+//   다시 연동할 때 창 없이 그 토큰을 돌려준다(설정은 "연동됨", 평가하기는 401). 그래서 해제·재연동·401 때 기기 토큰을 지운다.
 //
 // 평가하기 탭(5.1) 사용 예:
 //   repository.loadSubscriptionVideos(requireContext(), forceRefresh, new YouTubeApi.Callback<List<Video>>() {
@@ -78,6 +85,10 @@ public final class YouTubeAccountRepository {
     private static List<Video> cachedLiked;
     private static long likedLoadedAt;
 
+    // 기기 토큰 지우기(GoogleAuthUtil.clearToken)는 메인 스레드에서 부르면 안 된다
+    private static final ExecutorService tokenExecutor = Executors.newSingleThreadExecutor();
+    private static final Handler mainHandler = new Handler(Looper.getMainLooper());
+
     private final FirebaseFirestore db = FirebaseFirestore.getInstance();
     private final YouTubeApi api = YouTubeApi.getInstance();
 
@@ -101,6 +112,29 @@ public final class YouTubeAccountRepository {
     public void connect(@NonNull Activity activity,
                         @NonNull ActivityResultLauncher<IntentSenderRequest> launcher,
                         @NonNull ConnectCallback callback) {
+        Identity.getAuthorizationClient(activity)
+                .authorize(buildRequest())
+                .addOnSuccessListener(result -> {
+                    String cachedToken = result.getAccessToken();
+                    if (!result.hasResolution() && !TextUtils.isEmpty(cachedToken)) {
+                        // 기기에 남은 토큰일 수 있다(예전에 해제한 권한). 지우고 다시 요청하면
+                        // 권한이 살아 있으면 새 토큰이 창 없이, 취소됐으면 권한 창이 나온다.
+                        clearDeviceToken(activity, cachedToken,
+                                () -> authorizeAfterClear(activity, launcher, callback));
+                        return;
+                    }
+                    authorizeAfterClear(activity, launcher, callback);
+                })
+                .addOnFailureListener(callback::onError);
+    }
+
+    private void authorizeAfterClear(@NonNull Activity activity,
+                                     @NonNull ActivityResultLauncher<IntentSenderRequest> launcher,
+                                     @NonNull ConnectCallback callback) {
+        if (activity.isFinishing()) {
+            callback.onCancelled();
+            return;
+        }
         Identity.getAuthorizationClient(activity)
                 .authorize(buildRequest())
                 .addOnSuccessListener(result -> {
@@ -169,7 +203,9 @@ public final class YouTubeAccountRepository {
                     if (TextUtils.isEmpty(token)) {
                         markDisconnected(onDone, onError);
                     } else {
-                        api.revokeToken(token, () -> markDisconnected(onDone, onError));
+                        // Google 쪽 권한 취소 → 기기에 남은 토큰 지우기 → connected=false
+                        api.revokeToken(token, () -> clearDeviceToken(context, token,
+                                () -> markDisconnected(onDone, onError)));
                     }
                 });
     }
@@ -200,7 +236,7 @@ public final class YouTubeAccountRepository {
             callback.onSuccess(new ArrayList<>(cachedSubscriptions));
             return;
         }
-        withAccessToken(context, callback, token -> api.fetchSubscriptionVideos(token,
+        callWithToken(context, api::fetchSubscriptionVideos,
                 new YouTubeApi.Callback<List<Video>>() {
                     @Override
                     public void onSuccess(List<Video> videos) {
@@ -216,7 +252,7 @@ public final class YouTubeAccountRepository {
                     public void onError(YouTubeException error) {
                         callback.onError(error);
                     }
-                }));
+                }, false);
     }
 
     // YouTube에서 좋아요한 영상 (최근에 누른 순, 최대 YouTubeLimits.LIKED_VIDEOS개)
@@ -227,7 +263,7 @@ public final class YouTubeAccountRepository {
             callback.onSuccess(new ArrayList<>(cachedLiked));
             return;
         }
-        withAccessToken(context, callback, token -> api.fetchLikedVideos(token,
+        callWithToken(context, api::fetchLikedVideos,
                 new YouTubeApi.Callback<List<Video>>() {
                     @Override
                     public void onSuccess(List<Video> videos) {
@@ -243,13 +279,51 @@ public final class YouTubeAccountRepository {
                     public void onError(YouTubeException error) {
                         callback.onError(error);
                     }
-                }));
+                }, false);
     }
 
     // ---------- 내부 ----------
 
     private interface TokenListener {
         void onToken(@NonNull String token);
+    }
+
+    // 토큰을 받아 YouTube API를 부르는 일 (api::fetchSubscriptionVideos 같은 것)
+    private interface TokenCall<T> {
+        void run(@NonNull String token, @NonNull YouTubeApi.Callback<T> callback);
+    }
+
+    // 토큰으로 API를 부른다. 401(AUTH_REQUIRED)이면 기기에 남은 옛 토큰일 수 있어서, 지우고 한 번만 다시 시도한다
+    private <T> void callWithToken(@NonNull Context context, @NonNull TokenCall<T> call,
+                                   @NonNull YouTubeApi.Callback<T> callback, boolean retried) {
+        withAccessToken(context, callback, token -> call.run(token, new YouTubeApi.Callback<T>() {
+            @Override
+            public void onSuccess(T result) {
+                callback.onSuccess(result);
+            }
+
+            @Override
+            public void onError(YouTubeException error) {
+                if (!retried && error.getReason() == YouTubeException.Reason.AUTH_REQUIRED) {
+                    clearDeviceToken(context, token, () -> callWithToken(context, call, callback, true));
+                } else {
+                    callback.onError(error);
+                }
+            }
+        }));
+    }
+
+    // Google Play 서비스가 기기에 보관한 토큰을 지운다. 실패해도 다음 단계로 넘어간다
+    private static void clearDeviceToken(@NonNull Context context, @NonNull String token, @NonNull Runnable done) {
+        Context app = context.getApplicationContext();
+        tokenExecutor.execute(() -> {
+            try {
+                GoogleAuthUtil.clearToken(app, token);
+            } catch (Exception ignored) {
+                // 지우지 못해도 다음 요청에서 다시 확인한다
+            }
+            mainHandler.post(done);
+        });
     }
 
     // 창 없이 토큰을 받는다. 연동한 적이 없거나 권한이 취소되었으면 AUTH_REQUIRED (탭에서는 창을 띄우지 않음)

@@ -71,6 +71,8 @@ dependencies {
     implementation("com.google.firebase:firebase-firestore")
     // 프로필 사진 업로드 (3.2). 버전은 위 Firebase BoM이 정한다
     implementation("com.google.firebase:firebase-storage")
+    // 푸시 알림: 내 평가에 좋아요·댓글이 달리면 알림 (서버 함수 functions/index.js가 보냄)
+    implementation("com.google.firebase:firebase-messaging")
     implementation("com.firebaseui:firebase-ui-firestore:10.0.0")
     implementation("androidx.paging:paging-runtime:3.5.3")
     // 목록을 맨 위에서 당겨 새로고침하는 UI.

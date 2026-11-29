@@ -58,6 +58,13 @@
 
             <View style="@style/Viewit.SettingsRowDivider" />
 
+            <!-- 관심 주제 바꾸기 (3.3) -->
+            <include
+                android:id="@+id/settings_topics"
+                layout="@layout/view_settings_row" />
+
+            <View style="@style/Viewit.SettingsRowDivider" />
+
             <include
                 android:id="@+id/settings_youtube"
                 layout="@layout/view_settings_row" />

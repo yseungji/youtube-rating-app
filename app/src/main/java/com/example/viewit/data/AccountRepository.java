@@ -20,6 +20,7 @@ import androidx.credentials.exceptions.GetCredentialException;
 
 import com.example.viewit.R;
 import com.example.viewit.data.model.FirestorePaths;
+import com.example.viewit.notification.PushTokenRepository;
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption;
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
 import com.google.firebase.auth.AuthCredential;
@@ -34,6 +35,7 @@ import com.google.android.gms.tasks.Tasks;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.messaging.FirebaseMessaging;
 import com.google.firebase.firestore.QuerySnapshot;
 import com.google.firebase.firestore.WriteBatch;
 import com.google.firebase.storage.FirebaseStorage;
@@ -56,7 +58,8 @@ public class AccountRepository {
     // 탈퇴할 때 비우는 users/{uid} 아래 컬렉션 (FIRESTORE_SCHEMA)
     private static final String[] USER_SUBCOLLECTIONS = {
         FirestorePaths.WATCH_LATER, FirestorePaths.WATCH_HISTORY, FirestorePaths.BLOCKED_USERS,
-        FirestorePaths.RATING_READ_STATES, FirestorePaths.SETTINGS, FirestorePaths.INTEGRATIONS
+        FirestorePaths.RATING_READ_STATES, FirestorePaths.SETTINGS, FirestorePaths.INTEGRATIONS,
+        FirestorePaths.FCM_TOKENS
     };
 
     private final FirebaseAuth auth = FirebaseAuth.getInstance();
@@ -65,8 +68,11 @@ public class AccountRepository {
     // 로그아웃: Firebase 로그아웃 + Credential Manager에 남은 Google 계정 선택 상태 지우기.
     // 끝나면(실패해도) onDone을 메인 스레드에서 부른다. 다음 로그인 때 계정 선택 창이 다시 뜬다.
     public void signOut(@NonNull Activity activity, @NonNull Runnable onDone) {
-        auth.signOut();
-        clearCredentials(activity, onDone);
+        // 이 기기 알림 토큰을 먼저 정리한다 (로그아웃 뒤에는 내 문서를 지울 권한이 없음)
+        PushTokenRepository.unregister(() -> {
+            auth.signOut();
+            clearCredentials(activity, onDone);
+        });
     }
 
     // 회원 탈퇴: 내 데이터를 정리(6.4)하고, 프로필(users/{uid})과 아이디 예약(usernames/{username})을 지운 뒤
@@ -193,7 +199,10 @@ public class AccountRepository {
                 }
                 return user.delete();
             })
-            .addOnSuccessListener(activity, unused -> clearCredentials(activity, onSuccess))
+            .addOnSuccessListener(activity, unused -> {
+                FirebaseMessaging.getInstance().deleteToken();   // 이 기기 알림 토큰 폐기 (문서는 위에서 지움)
+                clearCredentials(activity, onSuccess);
+            })
             .addOnFailureListener(activity, e -> {
                 Log.w(TAG, "delete account failed", e);
                 if (e instanceof FirebaseAuthRecentLoginRequiredException) {

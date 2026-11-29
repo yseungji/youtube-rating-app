@@ -1,8 +1,12 @@
 package com.example.viewit;
 
+import android.Manifest;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.util.Log;
 import android.view.View;
 import android.widget.Toast;
@@ -17,6 +21,8 @@ import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.NotificationManagerCompat;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -26,6 +32,8 @@ import com.example.viewit.data.BlockRepository;
 import com.example.viewit.data.youtube.YouTubeAccountRepository;
 import com.example.viewit.databinding.ActivitySettingsBinding;
 import com.example.viewit.databinding.ViewSettingsRowBinding;
+import com.example.viewit.notification.PushTokenRepository;
+import com.example.viewit.notification.ReactionNotifier;
 import com.example.viewit.ui.onboarding.TopicActivity;
 import com.example.viewit.ui.profile.BlockedUsersActivity;
 import com.example.viewit.ui.profile.MyActivityActivity;
@@ -73,6 +81,19 @@ public class SettingsActivity extends AppCompatActivity {
         registerForActivityResult(new ActivityResultContracts.StartIntentSenderForResult(),
             result -> youtubeAccount.handleConnectResult(this, result, youtubeConnectCallback));
 
+    // 알림 허용 창 결과. 허용하면 토큰을 다시 저장하고, 다시 묻지 않기 상태(창이 안 뜸)면 휴대폰 설정으로 보낸다
+    private final ActivityResultLauncher<String> notificationPermission =
+        registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
+            if (granted) {
+                ReactionNotifier.ensureChannel(this);
+                PushTokenRepository.registerCurrentToken();
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+                openNotificationSettings();
+            }
+            showNotificationState();
+        });
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -95,6 +116,42 @@ public class SettingsActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         loadBlockedCount();
+        showNotificationState();   // 휴대폰 설정에서 알림을 바꾸고 돌아왔을 수 있음
+    }
+
+    // ---------- 알림 (내 평가에 좋아요·댓글) ----------
+
+    private boolean notificationsEnabled() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+            && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED) {
+            return false;
+        }
+        return NotificationManagerCompat.from(this).areNotificationsEnabled();
+    }
+
+    private void showNotificationState() {
+        binding.settingsNotifications.rowValue.setText(notificationsEnabled()
+            ? R.string.settings_notifications_on : R.string.settings_notifications_off);
+    }
+
+    // 꺼져 있으면: Android 13 이상이고 아직 허용 안 했으면 허용 창, 아니면 휴대폰 알림 설정.
+    // 켜져 있으면: 끄는 것도 휴대폰 알림 설정에서 (앱이 직접 끌 수는 없다)
+    private void onNotificationRowClick() {
+        if (!notificationsEnabled()
+            && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+            && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS);
+        } else {
+            openNotificationSettings();
+        }
+    }
+
+    private void openNotificationSettings() {
+        Intent intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+        intent.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+        startActivity(intent);
     }
 
     private void loadBlockedCount() {
@@ -241,6 +298,10 @@ public class SettingsActivity extends AppCompatActivity {
             R.string.settings_topics, R.string.settings_topics_desc, null, true);
         bindRow(binding.settingsYoutube, R.drawable.ic_video_outline,
             R.string.settings_youtube, 0, getString(R.string.settings_youtube_disconnected), false);
+        bindRow(binding.settingsNotifications, R.drawable.ic_bell,
+            R.string.settings_notifications, R.string.settings_notifications_desc,
+            getString(R.string.settings_notifications_off), true);
+        binding.settingsNotifications.getRoot().setOnClickListener(v -> onNotificationRowClick());
         bindRow(binding.settingsMyActivity, R.drawable.ic_heart_outline,
             R.string.settings_my_activity, R.string.settings_my_activity_desc, null, true);
         bindRow(binding.settingsVisibility, R.drawable.ic_lock_outline,

@@ -1,5 +1,6 @@
 package com.example.viewit.ui.profile;
 
+import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -14,6 +15,8 @@ import android.view.ViewGroup;
 import android.widget.PopupMenu;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
@@ -31,6 +34,7 @@ import com.example.viewit.SettingsActivity;
 import com.example.viewit.data.BlockRepository;
 import com.example.viewit.data.FollowRepository;
 import com.example.viewit.data.PrivacyRepository;
+import com.example.viewit.data.ProfileRepository;
 import com.example.viewit.data.model.FirestorePaths;
 import com.example.viewit.data.model.Rating;
 import com.example.viewit.data.model.User;
@@ -59,6 +63,12 @@ public class ProfileFragment extends Fragment {
     private final FollowRepository followRepository = new FollowRepository();
     private final BlockRepository blockRepository = new BlockRepository();
     private final PrivacyRepository privacyRepository = new PrivacyRepository();
+    private final ProfileRepository profileRepository = new ProfileRepository();
+
+    // 배너 고르기 화면(RatedVideosActivity 고르기 모드)에서 돌아오면 고른 영상을 저장한다 (6.1)
+    private final ActivityResultLauncher<Intent> bannerLauncher = registerForActivityResult(
+        new ActivityResultContracts.StartActivityForResult(),
+        result -> onBannerPicked(result.getResultCode(), result.getData()));
     private ProfilePagerAdapter pagerAdapter;
 
     private String myUid;          // 로그인한 사람
@@ -131,8 +141,9 @@ public class ProfileFragment extends Fragment {
             Intent intent = new Intent(requireContext(), SettingsActivity.class);
             startActivity(intent);
         });
-        binding.profileBannerEditButton.setOnClickListener(v -> Toast.makeText(requireContext(), R.string.profile_coming_soon, Toast.LENGTH_SHORT).show());
-        binding.profileBannerAddButton.setOnClickListener(v -> Toast.makeText(requireContext(), R.string.profile_coming_soon, Toast.LENGTH_SHORT).show());
+        // 배너 연필·배너 추가 → 배너 고르기
+        binding.profileBannerEditButton.setOnClickListener(v -> openBannerPicker());
+        binding.profileBannerAddButton.setOnClickListener(v -> openBannerPicker());
 
         // 평가 숫자를 누르면 이 프로필 주인의 평가한 영상 목록
         binding.profileRatingStat.setOnClickListener(v -> {
@@ -149,6 +160,40 @@ public class ProfileFragment extends Fragment {
         if (!isMine) {
             setupOtherProfile();
         }
+    }
+
+    // ---------- 배너 고르기 (6.1) ----------
+
+    // 내 공개 평가 중에서 배너를 고르는 화면 열기
+    private void openBannerPicker() {
+        Intent intent = new Intent(requireContext(), RatedVideosActivity.class);
+        intent.putExtra(RatedVideosActivity.EXTRA_UID, myUid);
+        intent.putExtra(RatedVideosActivity.EXTRA_PICK_BANNER, true);
+        bannerLauncher.launch(intent);   // 결과를 받아야 해서 startActivity 대신 런처
+    }
+
+    // 고르기 화면에서 돌아왔을 때. 고른 영상 ID가 ""이면 "자동으로"(가장 높게 준 공개 평가)
+    // 저장하면 프로필 문서 리스너(listenProfile)가 배너를 다시 그린다
+    private void onBannerPicked(int resultCode, @Nullable Intent data) {
+        if (resultCode != Activity.RESULT_OK || data == null || binding == null) {
+            return;   // 그냥 뒤로 나옴
+        }
+        String videoId = data.getStringExtra(RatedVideosActivity.EXTRA_PICKED_VIDEO_ID);
+        profileRepository.saveBanner(myUid, TextUtils.isEmpty(videoId) ? null : videoId,
+            new ProfileRepository.Callback<Void>() {
+                @Override
+                public void onSuccess(Void result) {
+                    if (binding == null) return;
+                    Toast.makeText(requireContext(), R.string.banner_saved, Toast.LENGTH_SHORT).show();
+                }
+
+                @Override
+                public void onError(@NonNull Exception error) {
+                    Log.w(TAG, "banner save failed", error);
+                    if (binding == null) return;
+                    Toast.makeText(requireContext(), R.string.banner_save_failed, Toast.LENGTH_SHORT).show();
+                }
+            });
     }
 
     // 팔로워·팔로잉 목록 열기. 목록 화면 위 제목은 이 프로필 주인 이름 (아직 못 불러왔으면 빈칸)

@@ -112,6 +112,14 @@ service cloud.firestore {
         && (resource.data.followerId == request.auth.uid || resource.data.followingId == request.auth.uid);
     }
 
+    // 내 활동 (6.3): 여러 평가에 흩어진 내 댓글·내 좋아요를 컬렉션 그룹으로 읽는다. 본인 것만
+    match /{path=**}/comments/{commentId} {
+      allow read: if signedIn() && resource.data.userId == request.auth.uid;
+    }
+    match /{path=**}/likes/{likeId} {
+      allow read: if signedIn() && resource.data.userId == request.auth.uid;
+    }
+
     // categories: 읽기만
     match /categories/{categoryId} {
       allow read: if signedIn();

@@ -118,6 +118,8 @@ Firestore
 |       |
 |       |-- likes [평가 좋아요]
 |       |   `-- {uid} [좋아요를 누른 사용자 UID]
+|       |       |-- createdAt: Timestamp
+|       |       `-- userId: String               누른 사람 (2026-11-28부터, 내 활동 조회용)
 |       |       `-- createdAt: Timestamp
 |       |
 |       `-- comments [평가에 달린 댓글]
@@ -241,6 +243,7 @@ Storage
 | `follows/{followerId}_{followingId}` | 로그인한 사람 | 팔로우한 본인만 만들기, 자기 자신 금지, 상대가 나를 차단했으면 금지. 지우기는 팔로우한 사람·팔로우당한 사람 |
 | `ratings/{uid}_{videoId}` | 공개이거나 내 평가 (없는 문서는 "없음"으로 읽힘) | 작성자만. 별점 1~5 정수, 공개 범위 public·private. **누구나 공개 평가의 `likeCount`·`commentCount`만 ±1** |
 | `ratings/…/likes/{uid}`, `…/comments/…/likes/{uid}` | 로그인한 사람 | 본인 uid 문서만 |
+| 컬렉션 그룹 `comments`, `likes` (내 활동) | `userId`가 나인 문서만 | (위 규칙 그대로) |
 | `ratings/…/comments/{id}` | 평가가 공개이거나 내 평가 | 본인 이름으로만 쓰기(1~1000자), 삭제는 작성자. **누구나 `likeCount`만 ±1** |
 | `videos/{videoId}` | 로그인한 사람 | 로그인한 사람, 영상 정보 8개 + 집계 5개 필드만. 삭제 금지 |
 | `categories` | 로그인한 사람 | 막음 |
@@ -259,7 +262,7 @@ Storage
 - 탈퇴·평가 삭제 시 하위 컬렉션과 연결 데이터도 정리해야 합니다. 부모 문서 삭제만으로 하위 문서가 자동 삭제되지는 않습니다.
 - 탈퇴 정리 순서 (2026-11-27, 앱 `AccountRepository`): ① `ratings`에서 내 평가를 `RatingRepository.deleteRating`으로 하나씩 삭제(영상 집계 함께 갱신) ② `follows` 양방향, `users/{uid}`의 `watchLater`·`watchHistory`·`blockedUsers`·`ratingReadStates`·`settings`·`integrations`, Storage `profileImages/{uid}.jpg` ③ `users/{uid}`·`usernames/{username}` ④ Firebase 계정. 실패하면 멈추고, 다시 탈퇴하면 남은 것부터 지웁니다.
 - 탈퇴해도 남는 것: 내가 다른 사람 평가에 남긴 좋아요·댓글(좋아요 문서에 작성자 필드가 없고, 댓글을 사람별로 찾으려면 컬렉션 그룹 색인이 필요), 다른 사람이 내 평가에 단 좋아요·댓글(평가가 없어져 규칙상 읽을 수 없음).
-- 내 활동(내가 좋아요한 리뷰·내가 쓴 댓글 목록)은 본인 전용입니다.
+- 내 활동(내가 좋아요한 리뷰·내가 쓴 댓글 목록)은 본인 전용입니다. 2026-11-28: 컬렉션 그룹 `comments`·`likes`를 `userId == 나`, `createdAt` 최신순으로 조회합니다(색인 `firestore.indexes.json`, 규칙 `{path=**}/comments`·`{path=**}/likes`는 본인 것만 읽기). 평가 좋아요는 이날부터 `userId`를 함께 저장해서, 그 전에 누른 좋아요는 목록에 나오지 않습니다.
 - Storage `profileImages/{uid}.jpg`는 로그인한 사용자만 읽고, 본인만 올리거나 바꿉니다. 이미지 형식과 크기(2MB 미만)도 Storage 규칙으로 제한합니다.
 - 탈퇴 시 Storage의 프로필 사진도 지워야 합니다. Firestore 문서를 지워도 Storage 파일은 자동으로 삭제되지 않습니다.
 - 부적절한 프로필 사진의 차단·검수는 과제 범위에서 제외하고 배포 전에 결정합니다.

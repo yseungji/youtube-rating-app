@@ -26,7 +26,9 @@ import com.example.viewit.data.BlockRepository;
 import com.example.viewit.data.youtube.YouTubeAccountRepository;
 import com.example.viewit.databinding.ActivitySettingsBinding;
 import com.example.viewit.databinding.ViewSettingsRowBinding;
+import com.example.viewit.ui.onboarding.TopicActivity;
 import com.example.viewit.ui.profile.BlockedUsersActivity;
+import com.example.viewit.ui.profile.MyActivityActivity;
 import com.example.viewit.ui.profile.PrivacySettingsActivity;
 import com.example.viewit.ui.profile.ProfileEditActivity;
 import com.google.firebase.auth.FirebaseAuth;
@@ -235,6 +237,8 @@ public class SettingsActivity extends AppCompatActivity {
     private void setupRows() {
         bindRow(binding.settingsProfileEdit, R.drawable.ic_person_outline,
             R.string.settings_profile_edit, R.string.settings_profile_edit_desc, null, true);
+        bindRow(binding.settingsTopics, R.drawable.ic_tab_category,
+            R.string.settings_topics, R.string.settings_topics_desc, null, true);
         bindRow(binding.settingsYoutube, R.drawable.ic_video_outline,
             R.string.settings_youtube, 0, getString(R.string.settings_youtube_disconnected), false);
         bindRow(binding.settingsMyActivity, R.drawable.ic_heart_outline,
@@ -250,16 +254,23 @@ public class SettingsActivity extends AppCompatActivity {
         bindRow(binding.settingsAppVersion, R.drawable.ic_info_outline,
             R.string.settings_app_version, 0, BuildConfig.VERSION_NAME, false);
 
-        // 아직 만들지 않은 기능 (내 활동)
-        View.OnClickListener comingSoon = v ->
-            Toast.makeText(this, R.string.profile_coming_soon, Toast.LENGTH_SHORT).show();
         // 프로필 편집 화면 열기
         binding.settingsProfileEdit.getRoot().setOnClickListener(v -> {
             Intent intent = new Intent(this, ProfileEditActivity.class);
             startActivity(intent);
         });
+        // 관심 주제 바꾸기 (3.3): 주제 화면을 편집 모드로
+        binding.settingsTopics.getRoot().setOnClickListener(v -> {
+            Intent intent = new Intent(this, TopicActivity.class);
+            intent.putExtra(TopicActivity.EXTRA_EDIT, true);
+            startActivity(intent);
+        });
         binding.settingsYoutube.getRoot().setOnClickListener(v -> onYoutubeRowClick());
-        binding.settingsMyActivity.getRoot().setOnClickListener(comingSoon);
+        // 좋아요·댓글 (6.3)
+        binding.settingsMyActivity.getRoot().setOnClickListener(v -> {
+            Intent intent = new Intent(this, MyActivityActivity.class);
+            startActivity(intent);
+        });
         // 공개 범위 (6.3)
         binding.settingsVisibility.getRoot().setOnClickListener(v -> {
             Intent intent = new Intent(this, PrivacySettingsActivity.class);

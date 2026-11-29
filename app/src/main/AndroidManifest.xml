@@ -61,6 +61,10 @@
         <activity
             android:name=".PolicyActivity"
             android:exported="false" />
+        <!-- 6.3 설정 → 내 활동(좋아요·댓글) -->
+        <activity
+            android:name=".ui.profile.MyActivityActivity"
+            android:exported="false" />
         <!-- 6.3 설정 → 공개 범위 -->
         <activity
             android:name=".ui.profile.PrivacySettingsActivity"

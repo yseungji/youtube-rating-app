@@ -141,6 +141,7 @@ public class FeedFragment extends Fragment {
                         // 좋아요 안 누른 상태 -> 좋아요 등록 (+1 및 빨간 하트 표시)
                         Map<String, Object> data = new HashMap<>();
                         data.put("createdAt", FieldValue.serverTimestamp());
+                        data.put("userId", uid);   // 내 활동(6.3)에서 내가 좋아요한 평가를 찾을 때 쓴다
                         likeRef.set(data);
 
                         ratingRef.update("likeCount", FieldValue.increment(1));

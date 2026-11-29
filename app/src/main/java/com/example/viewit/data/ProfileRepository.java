@@ -40,6 +40,16 @@ public class ProfileRepository {
 
     private final FirebaseFirestore db = FirebaseFirestore.getInstance();
 
+    // 배너 영상 정하기 (6.1). videoId가 null이면 고른 배너를 지워서 가장 높게 준 공개 평가가 배너가 된다
+    public void saveBanner(@NonNull String uid, @Nullable String videoId, @NonNull Callback<Void> callback) {
+        Map<String, Object> update = new HashMap<>();
+        update.put("bannerVideoId", videoId);
+        update.put("updatedAt", FieldValue.serverTimestamp());
+        db.collection(FirestorePaths.USERS).document(uid).update(update)
+            .addOnSuccessListener(unused -> callback.onSuccess(null))
+            .addOnFailureListener(callback::onError);
+    }
+
     // 다른 사람이 쓰는 아이디로 바꾸려 해서 저장이 거절됐는지
     public static boolean isUsernameTaken(Exception e) {
         return e instanceof FirebaseFirestoreException

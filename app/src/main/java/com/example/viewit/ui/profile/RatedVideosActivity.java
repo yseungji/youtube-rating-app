@@ -40,9 +40,12 @@ import java.util.Map;
 
 // 평가한 영상 목록 (6.1). 여는 쪽: EXTRA_UID에 누구의 평가인지.
 // 내 목록은 비공개 평가까지, 다른 사람 목록은 공개 평가만 보여 준다.
+// 배너 고르기 모드(EXTRA_PICK_BANNER): 내 공개 평가만 보이고, 고르면 영상 ID를 돌려준다(EXTRA_PICKED_VIDEO_ID, 자동이면 "").
 public class RatedVideosActivity extends AppCompatActivity {
 
     public static final String EXTRA_UID = "uid";
+    public static final String EXTRA_PICK_BANNER = "pickBanner";
+    public static final String EXTRA_PICKED_VIDEO_ID = "pickedVideoId";
     private static final String TAG = "RatedVideos";
 
     private ActivityRatedVideosBinding binding;
@@ -50,6 +53,7 @@ public class RatedVideosActivity extends AppCompatActivity {
     private final VideoRepository videoRepository = new VideoRepository();
     private String uid;          // 누구의 평가인지 (인텐트로 받음)
     private boolean isMine;
+    private boolean pickBanner;  // 배너 고르기 모드
     private List<RatedVideoItem> items = new ArrayList<>();
 
     // 영상 상세에 갔다 돌아오면 다시 불러온다 (평가를 고치거나 지웠을 수 있음)
@@ -67,6 +71,14 @@ public class RatedVideosActivity extends AppCompatActivity {
         setupScreen();   // 평가 목록 불러오기
 
         binding.ratedBack.getRoot().setOnClickListener(v -> finish());
+    }
+
+    // 배너 고르기: 고른 영상 ID(자동이면 "")를 결과로 돌려주고 닫는다. 받는 쪽은 ProfileFragment.onBannerPicked
+    private void returnBanner(String videoId) {
+        Intent data = new Intent();
+        data.putExtra(EXTRA_PICKED_VIDEO_ID, videoId);
+        setResult(RESULT_OK, data);
+        finish();
     }
 
     // 줄을 누르면 영상 상세를 런처로 연다 (돌아오면 목록을 다시 불러온다)
@@ -92,7 +104,19 @@ public class RatedVideosActivity extends AppCompatActivity {
         }
         isMine = uid.equals(user.getUid());
 
-        adapter = new RatedVideoAdapter(this::openVideo);
+        pickBanner = getIntent().getBooleanExtra(EXTRA_PICK_BANNER, false);
+        adapter = new RatedVideoAdapter(item -> {
+            if (pickBanner) {
+                returnBanner(item.getVideoId());
+            } else {
+                openVideo(item);
+            }
+        });
+        if (pickBanner) {
+            binding.ratedAutoBanner.setVisibility(View.VISIBLE);
+            binding.ratedAutoBanner.setOnClickListener(v -> returnBanner(""));
+            binding.ratedEmpty.setText(R.string.rated_pick_empty);
+        }
         binding.ratedList.setLayoutManager(new LinearLayoutManager(this));
         binding.ratedList.setAdapter(adapter);
         binding.ratedSortGroup.setOnCheckedStateChangeListener((group, checkedIds) -> showSorted());
@@ -108,7 +132,8 @@ public class RatedVideosActivity extends AppCompatActivity {
         Query query = FirebaseFirestore.getInstance()
             .collection(FirestorePaths.RATINGS)
             .whereEqualTo("userId", uid);
-        if (!isMine) {
+        if (!isMine || pickBanner) {
+            // 다른 사람 목록, 배너 고르기(배너는 공개 평가만)
             query = query.whereEqualTo("visibility", Rating.VISIBILITY_PUBLIC);
         }
         query.orderBy("createdAt", Query.Direction.DESCENDING)
@@ -169,7 +194,8 @@ public class RatedVideosActivity extends AppCompatActivity {
         if (isFinishing()) return;
         binding.ratedLoading.setVisibility(View.GONE);
         items = list;
-        binding.ratedTitle.setText(getString(R.string.rated_title, items.size()));
+        binding.ratedTitle.setText(pickBanner
+            ? getString(R.string.rated_pick_title) : getString(R.string.rated_title, items.size()));
         binding.ratedEmpty.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
         showSorted();
     }

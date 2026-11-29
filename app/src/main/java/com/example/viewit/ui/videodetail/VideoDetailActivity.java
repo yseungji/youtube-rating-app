@@ -729,6 +729,7 @@ public class VideoDetailActivity extends AppCompatActivity {
                         } else {
                             Map<String, Object> data = new HashMap<>();
                             data.put("createdAt", FieldValue.serverTimestamp());
+                            data.put("userId", uid);   // 내 활동(6.3)에서 내가 좋아요한 평가를 찾을 때 쓴다
                             batch.set(likeRef, data);
                             batch.update(ratingRef, "likeCount", FieldValue.increment(1));
                         }

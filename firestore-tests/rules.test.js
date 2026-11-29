@@ -80,6 +80,19 @@ test('users: 하위 컬렉션 쓰기는 본인만, 연동·확인 상태는 읽�
   await assertFails(bob().doc('users/alice/integrations/youtube').get());
 });
 
+// ---------- 내 활동 (6.3): 컬렉션 그룹으로 내 댓글·좋아요 ----------
+
+test('내 활동: 내 댓글은 컬렉션 그룹으로 읽고, 남의 댓글은 못 읽는다', async () => {
+  await assertSucceeds(alice().collectionGroup('comments').where('userId', '==', 'alice').get());
+  await assertFails(bob().collectionGroup('comments').where('userId', '==', 'alice').get());
+});
+
+test('내 활동: userId를 넣은 내 좋아요를 컬렉션 그룹으로 읽는다', async () => {
+  await assertSucceeds(bob().doc('ratings/alice_v1/likes/bob').set({ createdAt: 1, userId: 'bob' }));
+  await assertSucceeds(bob().collectionGroup('likes').where('userId', '==', 'bob').get());
+  await assertFails(alice().collectionGroup('likes').where('userId', '==', 'bob').get());
+});
+
 // ---------- 공개 범위 (6.3) ----------
 
 const setPrivacy = (data) => env.withSecurityRulesDisabled(async (ctx) => {

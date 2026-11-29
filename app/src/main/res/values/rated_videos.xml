@@ -5,6 +5,12 @@
     <string name="rated_sort_recent">최신순</string>
     <string name="rated_sort_score">별점 높은순</string>
     <string name="rated_empty">아직 평가한 영상이 없어요</string>
+    <!-- 배너 고르기 모드 (6.1) -->
+    <string name="rated_pick_title">배너로 쓸 영상 고르기</string>
+    <string name="rated_pick_auto">자동으로</string>
+    <string name="rated_pick_empty">배너로 고를 수 있는 공개 평가가 없어요</string>
+    <string name="banner_saved">배너를 바꿨어요</string>
+    <string name="banner_save_failed">배너를 바꾸지 못했어요. 잠시 후 다시 시도해 주세요</string>
     <string name="rated_load_failed">평가 목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요</string>
     <string name="rated_meta">%1$s %2$d점 · %3$s</string>
     <string name="rated_meta_private">%1$s %2$d점 · 나만 보기 · %3$s</string>

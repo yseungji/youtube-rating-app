@@ -30,6 +30,16 @@
             android:maxLines="1"
             android:textAppearance="@style/TextAppearance.Viewit.Heading"
             tools:text="평가한 영상 12개" />
+
+        <!-- 배너 고르기 모드에서만: 고른 배너를 지우고 가장 높게 준 평가로 -->
+        <Button
+            android:id="@+id/rated_auto_banner"
+            style="@style/Widget.Viewit.Button.Small.Tonal"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="@dimen/space_s"
+            android:text="@string/rated_pick_auto"
+            android:visibility="gone" />
     </LinearLayout>
 
     <View

@@ -9,6 +9,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.example.viewit.ui.common.ProfileLinks;
 import com.example.viewit.databinding.ItemCommentHeaderBinding;
 
 // 댓글 목록 맨 위 한 줄: 원본 평가 카드 + 상태 안내(불러오는 중·오류·빈 목록).
@@ -19,6 +20,8 @@ public class CommentHeaderAdapter extends RecyclerView.Adapter<CommentHeaderAdap
     private String authorName = "";
     private String avatarText = "";
     private String authorMeta = "";
+    @Nullable
+    private String authorUid;   // 원본 평가 작성자. 받기 전에는 null이라 눌러도 아무 일 없음 (장주원)
     private String ratingText = "";
     private String commentText = "";
     private boolean showEmpty = false;
@@ -35,6 +38,13 @@ public class CommentHeaderAdapter extends RecyclerView.Adapter<CommentHeaderAdap
         this.authorMeta = authorMeta == null ? "" : authorMeta;
         this.ratingText = ratingText;
         this.commentText = commentText;
+        notifyHeaderChanged(before);
+    }
+
+    // 원본 평가 작성자 UID: 카드의 작성자를 누르면 그 사람 프로필로 (장주원)
+    public void setAuthorUid(@Nullable String authorUid) {
+        int before = getItemCount();
+        this.authorUid = authorUid;
         notifyHeaderChanged(before);
     }
 
@@ -85,6 +95,7 @@ public class CommentHeaderAdapter extends RecyclerView.Adapter<CommentHeaderAdap
         b.commentsOriginalAuthor.authorName.setText(authorName);
         b.commentsOriginalAuthor.authorAvatar.setText(avatarText);
         b.commentsOriginalAuthor.authorMeta.setText(authorMeta);
+        ProfileLinks.bind(b.commentsOriginalAuthor.authorLink, hasReview ? authorUid : null);
         b.commentsOriginalRating.setText(ratingText);
         b.commentsOriginalComment.setText(commentText);
 

@@ -13,6 +13,7 @@ import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.example.viewit.ui.common.ProfileLinks;
 import com.example.viewit.R;
 import com.example.viewit.data.model.Comment;
 import com.example.viewit.databinding.ItemCommentBinding;
@@ -81,6 +82,8 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.CommentV
             String name = comment.getAuthorName() != null ? comment.getAuthorName() : "익명";
             binding.commentAuthor.authorName.setText(name);
             binding.commentAuthor.authorAvatar.setText(name.substring(0, name.offsetByCodePoints(0, 1)));
+            // 작성자를 누르면 그 사람 프로필로 (장주원)
+            ProfileLinks.bind(binding.commentAuthor.authorLink, comment.getUserId());
 
             String timeText = comment.getCreatedAt() == null ? ""
                     : TimeAgoFormat.format(context, comment.getCreatedAt().toDate(), new Date());

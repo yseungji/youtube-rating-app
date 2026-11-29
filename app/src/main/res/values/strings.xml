@@ -149,6 +149,10 @@
     <string name="settings_profile_edit_desc">이름·아이디·한줄 소개</string>
     <string name="settings_topics">관심 주제</string>
     <string name="settings_topics_desc">평가자 추천에 쓰이는 주제</string>
+    <string name="settings_notifications">알림</string>
+    <string name="settings_notifications_desc">내 평가에 좋아요·댓글이 달리면 알려 줘요</string>
+    <string name="settings_notifications_on">켜짐</string>
+    <string name="settings_notifications_off">꺼짐</string>
     <string name="settings_youtube">YouTube 계정 연동</string>
     <string name="settings_youtube_disconnected">연결 안 됨</string>
     <string name="settings_my_activity">좋아요·댓글</string>

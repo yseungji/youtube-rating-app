@@ -89,6 +89,13 @@ public class CommentBottomSheetFragment extends BottomSheetDialogFragment {
     private String targetAuthorName = null;      // 답글 대상자 표시 이름
     private String targetUsername = null;        // 답글 대상자 아이디 (@아이디 언급용)
 
+    // 키보드가 올라오면 원본 리뷰 카드를 숨겨 댓글 목록 자리를 넓히고, 보던 댓글로 스크롤한다.
+    private boolean keyboardVisible = false;
+    private boolean hasOriginalReview = false;   // 원본 리뷰를 채웠는지 (키보드가 내려가면 다시 보여 줄지)
+    private String replyFocusId = null;          // 답글 버튼을 누른 댓글 ID (키보드가 올라오면 그 줄로)
+    private String scrollToCommentId = null;     // 방금 등록한 댓글 ID (목록을 다시 읽은 뒤 그 줄로)
+    private List<Comment> shownComments = new ArrayList<>();
+
     public static CommentBottomSheetFragment newInstance(String ratingId) {
         CommentBottomSheetFragment fragment = new CommentBottomSheetFragment();
         Bundle args = new Bundle();
@@ -243,6 +250,13 @@ public class CommentBottomSheetFragment extends BottomSheetDialogFragment {
 
             int bottomInset = Math.max(bars.bottom, ime.bottom);
             v.setPadding(baseLeft, baseTop, baseRight, baseBottom + bottomInset);
+            if (imeVisible != keyboardVisible) {
+                keyboardVisible = imeVisible;
+                updateOriginalReviewVisibility();
+                if (imeVisible) {
+                    scrollToFocusedComment();
+                }
+            }
 
             Dialog dialog = getDialog();
             if (dialog instanceof BottomSheetDialog) {
@@ -278,6 +292,7 @@ public class CommentBottomSheetFragment extends BottomSheetDialogFragment {
                 String mention = !TextUtils.isEmpty(comment.getAuthorUsername())
                         ? comment.getAuthorUsername().trim()
                         : authorName;
+                replyFocusId = comment.getId();
                 startReplyMode(parentId, authorName, mention);
             }
 
@@ -431,8 +446,47 @@ public class CommentBottomSheetFragment extends BottomSheetDialogFragment {
         binding.commentsOriginalComment.setText(trimmedComment.isEmpty()
                 ? context.getString(R.string.comments_original_review_no_comment)
                 : trimmedComment);
-        binding.commentsOriginalReview.setVisibility(View.VISIBLE);
-        binding.commentsOriginalDivider.setVisibility(View.VISIBLE);
+        hasOriginalReview = true;
+        updateOriginalReviewVisibility();
+    }
+
+    // 원본 리뷰 카드: 채워져 있고 키보드가 내려가 있을 때만 보인다.
+    private void updateOriginalReviewVisibility() {
+        if (binding == null) {
+            return;
+        }
+        int visibility = hasOriginalReview && !keyboardVisible ? View.VISIBLE : View.GONE;
+        binding.commentsOriginalReview.setVisibility(visibility);
+        binding.commentsOriginalDivider.setVisibility(visibility);
+    }
+
+    // 키보드가 올라올 때: 답글 중이면 누른 댓글로, 아니면 맨 아래(새 댓글이 붙는 자리)로 스크롤
+    private void scrollToFocusedComment() {
+        if (binding == null || shownComments.isEmpty()) {
+            return;
+        }
+        int position = findCommentPosition(replyFocusId);
+        if (position < 0) {
+            position = shownComments.size() - 1;
+        }
+        final int target = position;
+        binding.commentsList.post(() -> {
+            if (binding != null) {
+                binding.commentsList.scrollToPosition(target);
+            }
+        });
+    }
+
+    private int findCommentPosition(@Nullable String commentId) {
+        if (TextUtils.isEmpty(commentId)) {
+            return -1;
+        }
+        for (int i = 0; i < shownComments.size(); i++) {
+            if (commentId.equals(shownComments.get(i).getId())) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     private void toggleCommentLike(@Nullable Comment comment) {
@@ -557,6 +611,7 @@ public class CommentBottomSheetFragment extends BottomSheetDialogFragment {
         this.targetParentId = null;
         this.targetAuthorName = null;
         this.targetUsername = null;
+        this.replyFocusId = null;
         if (binding != null) {
             binding.replyTargetBar.setVisibility(View.GONE);
             binding.replyTargetText.setText("");
@@ -593,6 +648,18 @@ public class CommentBottomSheetFragment extends BottomSheetDialogFragment {
                         // 최상위 댓글과 1단 답글 순서 정렬 (부모 댓글 직후에 해당 답글들 배치)
                         List<Comment> sorted = sortCommentsWithReplies(rawComments);
                         adapter.setComments(sorted);
+                        shownComments = sorted;
+
+                        // 방금 등록한 댓글이 보이게 그 줄로 스크롤
+                        int newPosition = findCommentPosition(scrollToCommentId);
+                        scrollToCommentId = null;
+                        if (newPosition >= 0) {
+                            binding.commentsList.post(() -> {
+                                if (binding != null) {
+                                    binding.commentsList.scrollToPosition(newPosition);
+                                }
+                            });
+                        }
 
                         // 각 댓글/답글에 대해 현재 유저의 좋아요 누름 상태 확인
                         for (Comment comment : sorted) {
@@ -734,7 +801,8 @@ public class CommentBottomSheetFragment extends BottomSheetDialogFragment {
                                         result.putBoolean(RESULT_COMMENT_ADDED, true);
                                         getParentFragmentManager().setFragmentResult(REQUEST_KEY, result);
 
-                                        // 답글 모드 초기화 후 목록 새로고침
+                                        // 답글 모드 초기화 후 목록 새로고침 (새 댓글 줄로 스크롤)
+                                        scrollToCommentId = newCommentRef.getId();
                                         cancelReplyMode();
                                         loadComments();
                                     }

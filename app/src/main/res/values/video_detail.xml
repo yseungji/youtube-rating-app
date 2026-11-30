@@ -4,7 +4,10 @@
     <string name="video_detail_back_to_feed">이전 화면으로 돌아가기</string>
     <string name="video_detail_loading">영상 정보를 불러오는 중…</string>
     <string name="video_detail_video_id">영상 ID: %1$s</string>
-    <string name="video_detail_category_id">카테고리 ID: %1$s</string>
+    <string name="video_detail_category_id">카테고리: %1$s</string>
+    <!-- 구독자 123만명 -->
+    <string name="video_detail_subscribers">구독자 %1$s명</string>
+    <string name="video_detail_share_my_rating">내 평가 공유하기</string>
     <string name="video_detail_open_youtube">YouTube에서 보기</string>
     <string name="video_detail_missing_ids">영상 정보가 없습니다. 평가할 영상을 선택해 주세요.</string>
     <string name="video_detail_rating_loading">내 평가를 불러오는 중…</string>

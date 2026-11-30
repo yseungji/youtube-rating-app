@@ -60,6 +60,11 @@ Firestore
 |       |       |-- platform: String                 "android"
 |       |       `-- updatedAt: Timestamp             앱을 켤 때·토큰이 바뀔 때 저장
 |       |
+|       |-- hiddenVideos [관심 없음: 동영상, 본인 전용]
+|       |   `-- {videoId}  title: String, createdAt: Timestamp
+|       |-- hiddenChannels [관심 없음: 채널, 본인 전용]
+|       |   `-- {channelId}  title: String, createdAt: Timestamp
+|       |
 |       |-- subscriptions [구독 채널, 8.2]
 |       |   `-- {channelId} [문서 ID = YouTube 채널 ID]
 |       |       |-- title: String                    채널 이름
@@ -240,6 +245,8 @@ Storage
 - `settings/privacy`는 로그인한 사람이 읽을 수 있습니다 (다른 사람 프로필에 어떤 탭을 보여 줄지 정함). 쓰기는 본인만, 값은 `public` / `followers` / `private`.
 - 시청 기록(`watchHistory`)·나중에 보기(`watchLater`)는 **본인만** 읽습니다 (2026-11-29 결정, 다른 사람 프로필에서 뺌).
 - 구독 채널(`subscriptions`)은 `subscriptionVisibility`를 따릅니다. **값이 없으면 전체 공개**, `followers`는 `follows/{읽는 사람}_{주인}`이 있을 때, 주인이 읽는 사람을 차단했으면 못 읽습니다. 주인 앱이 YouTube(subscriptions.list, 50개당 1유닛, 최대 200개)에서 받아 올리고, YouTube 연동을 해제하면 지웁니다.
+- 관심 없음(2026-11-30): 카테고리 영상 줄 ⋮ → 이 동영상/이 채널 관심 없음. `hiddenVideos`·`hiddenChannels`에 저장하고 카테고리의 모든 목록(추천·인기순·평점순·구독 채널)에서 거릅니다. 설정 → 관심 없음 목록에서 되돌립니다. 탈퇴 때 함께 지웁니다.
+- 카테고리 "추천"(2026-11-30)은 저장하지 않고 앱에서 계산합니다: 인기 차트(전체 + 자주 평가하는 카테고리 2개)를 내 선호 태그·카테고리 비중으로 다시 줄 세우고, 이미 평가한 영상과 숨긴 것은 뺍니다.
 - 프로필 "성향" 탭은 따로 저장하지 않고 공개 평가(`ratings`)와 저장된 영상(`videos`의 채널 이름)으로 앱에서 계산합니다.
 - 비공개 평가와 그 하위 좋아요·댓글은 평가 작성자에게만 읽기를 허용합니다.
 - 프로필의 공개 문서에는 이메일·비밀번호·OAuth 토큰을 넣지 않습니다.

@@ -46,6 +46,7 @@ public class VideoPlayerView extends FrameLayout {
     private String videoId;
     private boolean initialized;
     private boolean playbackNotified;
+    private boolean playing;   // 지금 재생 중인지 (영상 상세에서 홈으로 나갈 때 화면 속 화면으로 띄울지)
     @Nullable
     private OnPlaybackStartedListener playbackStartedListener;
     @Nullable
@@ -131,6 +132,8 @@ public class VideoPlayerView extends FrameLayout {
             @Override
             public void onStateChange(@NonNull YouTubePlayer player,
                                       @NonNull PlayerConstants.PlayerState state) {
+                playing = state == PlayerConstants.PlayerState.PLAYING
+                        || state == PlayerConstants.PlayerState.BUFFERING;
                 if (state == PlayerConstants.PlayerState.PLAYING) {
                     notifyPlaybackStarted();
                 }
@@ -152,6 +155,10 @@ public class VideoPlayerView extends FrameLayout {
         if (playbackStartedListener != null) {
             playbackStartedListener.onPlaybackStarted(videoId);
         }
+    }
+
+    public boolean isPlaying() {
+        return playing;
     }
 
     // 가로 전체화면 여부에 맞춰 내부 YouTubePlayerView 높이를 화면 가득(matchParent) / 16:9(wrapContent)로 전환한다.

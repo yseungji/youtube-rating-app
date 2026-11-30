@@ -78,6 +78,7 @@ public final class YouTubeApi {
     private final Map<String, VideoExtras> extrasCache = new ConcurrentHashMap<>();
     // 프로필 성향 탭 선호 태그용: 영상 ID → 업로더가 쓴 #해시태그. 앱이 켜져 있는 동안만
     private final Map<String, List<String>> hashtagCache = new ConcurrentHashMap<>();
+    private final Map<String, ChannelInfo> channelCache = new ConcurrentHashMap<>();
     private static final int HASHTAGS_PER_VIDEO = 10;
 
     private YouTubeApi(String apiKey) {
@@ -179,6 +180,50 @@ public final class YouTubeApi {
                     }
                 }
                 mainHandler.post(() -> callback.onSuccess(result));
+            } catch (YouTubeException e) {
+                mainHandler.post(() -> callback.onError(e));
+            }
+        });
+    }
+
+    // 채널 사진·구독자 수 (영상 상세 채널 줄). 요청 1번 = 1유닛, 앱이 켜져 있는 동안 같은 채널은 다시 받지 않는다
+    public void fetchChannel(@NonNull String channelId, @NonNull Callback<ChannelInfo> callback) {
+        ChannelInfo cached = channelCache.get(channelId);
+        if (cached != null) {
+            callback.onSuccess(cached);
+            return;
+        }
+        executor.execute(() -> {
+            try {
+                requireApiKey();
+                String url = Uri.parse(CHANNELS_URL).buildUpon()
+                        .appendQueryParameter("part", "snippet,statistics")
+                        .appendQueryParameter("id", channelId)
+                        .appendQueryParameter("fields",
+                                "items(snippet/thumbnails/default/url,statistics(subscriberCount,hiddenSubscriberCount))")
+                        .appendQueryParameter("key", apiKey)
+                        .build()
+                        .toString();
+                JSONArray items = get(url).optJSONArray("items");
+                JSONObject item = items == null ? null : items.optJSONObject(0);
+                if (item == null) {
+                    throw new YouTubeException(YouTubeException.Reason.NOT_FOUND, "채널을 찾을 수 없습니다: " + channelId);
+                }
+                JSONObject snippet = item.optJSONObject("snippet");
+                JSONObject thumbnails = snippet == null ? null : snippet.optJSONObject("thumbnails");
+                JSONObject small = thumbnails == null ? null : thumbnails.optJSONObject("default");
+                JSONObject stats = item.optJSONObject("statistics");
+                long subscribers = ChannelInfo.HIDDEN;
+                if (stats != null && !stats.optBoolean("hiddenSubscriberCount", false) && stats.has("subscriberCount")) {
+                    try {
+                        subscribers = Long.parseLong(stats.optString("subscriberCount"));
+                    } catch (NumberFormatException ignored) {
+                        subscribers = ChannelInfo.HIDDEN;
+                    }
+                }
+                ChannelInfo info = new ChannelInfo(small == null ? null : small.optString("url"), subscribers);
+                channelCache.put(channelId, info);
+                mainHandler.post(() -> callback.onSuccess(info));
             } catch (YouTubeException e) {
                 mainHandler.post(() -> callback.onError(e));
             }

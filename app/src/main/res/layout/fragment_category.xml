@@ -94,10 +94,18 @@
                         android:id="@+id/category_chip_group"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        app:checkedChip="@id/chip_category_all"
+                        app:checkedChip="@id/chip_category_recommended"
                         app:selectionRequired="true"
                         app:singleLine="true"
                         app:singleSelection="true">
+
+                        <!-- 추천: 내 선호 태그·자주 평가하는 카테고리로 줄 세운 인기 영상 (기본 선택, 정렬 칩 숨김) -->
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chip_category_recommended"
+                            style="@style/Widget.Viewit.Chip"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/category_recommended" />
 
                         <com.google.android.material.chip.Chip
                             android:id="@+id/chip_category_all"

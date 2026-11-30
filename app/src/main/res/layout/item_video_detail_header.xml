@@ -20,12 +20,44 @@
             android:text="@string/video_detail_loading"
             android:textAppearance="@style/TextAppearance.Viewit.Heading" />
 
-        <TextView
-            android:id="@+id/video_channel"
+        <!-- 채널 줄: 채널 사진(동그라미) + 이름 + 구독자 수 (구독자 수를 숨긴 채널은 이름만) -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_s"
-            android:textAppearance="@style/TextAppearance.Viewit.Body.Secondary" />
+            android:layout_marginTop="@dimen/space_m"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:id="@+id/video_channel_avatar"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/avatar_default" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/space_s"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/video_channel"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textAppearance="@style/TextAppearance.Viewit.Body.Strong" />
+
+                <TextView
+                    android:id="@+id/video_channel_subscribers"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textAppearance="@style/TextAppearance.Viewit.Meta"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </LinearLayout>
 
         <!-- 조회수 · #해시태그 (VideoDetailActivity.showVideoExtras). 받기 전·못 받으면 숨김 -->
         <TextView
@@ -95,6 +127,15 @@
         android:paddingHorizontal="@dimen/screen_padding"
         android:paddingBottom="@dimen/screen_padding"
         android:visibility="gone">
+
+        <!-- 내 평가 공유하기 (공유 바텀시트) -->
+        <Button
+            android:id="@+id/my_rating_share"
+            style="@style/Widget.Viewit.Button.Secondary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/space_s"
+            android:text="@string/video_detail_share_my_rating" />
 
         <Button
             android:id="@+id/my_rating_delete"

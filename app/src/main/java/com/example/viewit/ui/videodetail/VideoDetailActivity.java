@@ -4,6 +4,13 @@ import static android.widget.Toast.LENGTH_SHORT;
 
 import android.content.DialogInterface;
 import android.content.Intent;
+import androidx.annotation.Nullable;
+import com.example.viewit.ui.common.CategoryNames;
+import com.example.viewit.data.youtube.ChannelInfo;
+import com.bumptech.glide.Glide;
+import android.util.Rational;
+import android.os.Build;
+import android.app.PictureInPictureParams;
 import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.os.Bundle;
@@ -404,7 +411,8 @@ public class VideoDetailActivity extends AppCompatActivity {
                                         && rating.getCategoryId() != null) {
                                     categoryId = rating.getCategoryId().trim();
                                     headerBinding.videoCategory.setText(getString(
-                                            R.string.video_detail_category_id, categoryId));
+                                            R.string.video_detail_category_id,
+                                            CategoryNames.of(VideoDetailActivity.this, categoryId)));
                                     headerBinding.ratingPanel.setCategoryId(categoryId);
                                 }
                                 headerBinding.ratingPanel.setScoreAndCriteria(
@@ -455,6 +463,7 @@ public class VideoDetailActivity extends AppCompatActivity {
     }
 
     private void setupDeleteActions() {
+        headerBinding.myRatingShare.setOnClickListener(v -> shareMyRating());
         headerBinding.myRatingDelete.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -1008,7 +1017,8 @@ public class VideoDetailActivity extends AppCompatActivity {
                 headerBinding.videoTitle.setText(video.getTitle());
                 headerBinding.videoChannel.setText(video.getChannelTitle());
                 headerBinding.videoCategory.setText(getString(
-                        R.string.video_detail_category_id, categoryId));
+                        R.string.video_detail_category_id, CategoryNames.of(VideoDetailActivity.this, categoryId)));
+                loadChannelInfo(video.getChannelId());
                 headerBinding.ratingPanel.setCategoryId(categoryId);
                 binding.videoPlayer.setThumbnailUrl(video.getThumbnailUrl());
             }
@@ -1023,6 +1033,90 @@ public class VideoDetailActivity extends AppCompatActivity {
                 }
             }
         });
+    }
+
+    // 채널 사진·구독자 수 (1유닛, 앱이 켜져 있는 동안 메모리에 둠). 못 받으면 기본 사진·이름만
+    private void loadChannelInfo(@Nullable String channelId) {
+        if (channelId == null || channelId.isEmpty()) {
+            return;
+        }
+        YouTubeApi.getInstance().fetchChannel(channelId, new YouTubeApi.Callback<ChannelInfo>() {
+            @Override
+            public void onSuccess(ChannelInfo info) {
+                if (isDestroyed()) {
+                    return;
+                }
+                Glide.with(VideoDetailActivity.this)
+                        .load(info.thumbnailUrl)
+                        .placeholder(R.drawable.avatar_default)
+                        .error(R.drawable.avatar_default)
+                        .circleCrop()
+                        .into(headerBinding.videoChannelAvatar);
+                if (info.subscriberCount == ChannelInfo.HIDDEN) {
+                    headerBinding.videoChannelSubscribers.setVisibility(View.GONE);
+                } else {
+                    headerBinding.videoChannelSubscribers.setText(getString(R.string.video_detail_subscribers,
+                            ViewCountFormat.format(VideoDetailActivity.this, info.subscriberCount)));
+                    headerBinding.videoChannelSubscribers.setVisibility(View.VISIBLE);
+                }
+            }
+
+            @Override
+            public void onError(YouTubeException error) {
+                Log.w(TAG, "채널 정보 조회 실패: " + error.getReason());
+            }
+        });
+    }
+
+    // 내 평가 공유하기: 저장된 내 평가(별점·한줄평)를 공유 바텀시트로
+    private void shareMyRating() {
+        double score = headerBinding.ratingPanel.getScore();
+        if (!Rating.isValidScore(score)) {
+            return;
+        }
+        com.google.firebase.auth.FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        String name = user != null && user.getDisplayName() != null ? user.getDisplayName() : "";
+        ShareRatingBottomSheetFragment sheet = ShareRatingBottomSheetFragment.newInstance(
+                name, score, headerBinding.ratingPanel.getComment(), resolveCurrentVideoTitle(), videoId);
+        sheet.show(getSupportFragmentManager(), "ShareRatingBottomSheet");
+    }
+
+    // ---------- 화면 속 화면 (다른 앱 위에 작게 띄우기) ----------
+    // 재생 중에 홈 버튼 등으로 나가면 영상만 작은 창으로 다른 앱 위에 계속 보인다 (권한 필요 없음, Android 8+).
+    // 영상이 계속 보이는 상태라 YouTube 정책(안 보이는 백그라운드 재생 금지)에도 맞는다.
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && binding != null
+                && binding.videoPlayer.isPlaying() && !isInPictureInPictureMode()) {
+            try {
+                enterPictureInPictureMode(new PictureInPictureParams.Builder()
+                        .setAspectRatio(new Rational(16, 9))
+                        .build());
+            } catch (IllegalStateException e) {
+                Log.w(TAG, "화면 속 화면 실패", e);   // 기기에서 꺼 둔 경우
+            }
+        }
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean inPip, @NonNull Configuration newConfig) {
+        super.onPictureInPictureModeChanged(inPip, newConfig);
+        if (binding == null) {
+            return;
+        }
+        // 작은 창에서는 영상만 보이게 (앱바·평가 목록 숨김). 돌아오면 원래대로
+        if (inPip) {
+            binding.videoAppBar.setVisibility(View.GONE);
+            binding.videoDivider.setVisibility(View.GONE);
+            binding.publicRatingSwipeRefresh.setVisibility(View.GONE);
+            ViewGroup.LayoutParams params = binding.videoPlayer.getLayoutParams();
+            params.height = ViewGroup.LayoutParams.MATCH_PARENT;
+            binding.videoPlayer.setLayoutParams(params);
+            binding.videoPlayer.setFullscreen(true);
+        } else {
+            applyFullscreenForOrientation(getResources().getConfiguration().orientation);
+        }
     }
 
     // 조회수·#해시태그는 계속 바뀌어서 Firestore에 두지 않고 YouTube에서 바로 받는다(1유닛, 앱이 켜져 있는 동안 메모리에 둠).

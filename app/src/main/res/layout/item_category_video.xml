@@ -79,4 +79,13 @@
             android:textAppearance="@style/TextAppearance.Viewit.Meta"
             tools:text="★ 4.0 · 평가 3개" />
     </LinearLayout>
+
+    <!-- ⋮ 관심 없음 (이 동영상 / 이 채널) -->
+    <Button
+        android:id="@+id/category_video_more"
+        style="@style/Widget.Viewit.IconButton"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:contentDescription="@string/hidden_menu_description"
+        app:icon="@drawable/ic_more_vert" />
 </LinearLayout>

@@ -16,7 +16,13 @@ import com.example.viewit.R;
 import com.example.viewit.data.VideoCachePolicy;
 import com.example.viewit.data.VideoRepository;
 import com.example.viewit.data.model.Video;
+import com.example.viewit.data.HiddenContentRepository;
+import com.example.viewit.data.RecommendationRepository;
 import com.example.viewit.data.youtube.YouTubeAccountRepository;
+import com.google.android.material.snackbar.Snackbar;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+import android.widget.PopupMenu;
 import com.example.viewit.data.youtube.YouTubeApi;
 import com.example.viewit.data.youtube.YouTubeException;
 import com.example.viewit.databinding.FragmentCategoryBinding;
@@ -31,6 +37,8 @@ import java.util.Map;
 // 위쪽 카테고리 칩을 고르면 그 카테고리 영상을 목록으로 보여 주고, 영상을 누르면 영상 상세로 간다.
 // - 인기순: 한국 YouTube 인기 차트. 30개씩 받고, 끝까지 내리면 다음 30개를 더 받는다
 // - 평점순: 우리 앱 공개 평가의 평균 별점이 높은 순 (평가 수 가중치는 나중에)
+// - 추천 칩(처음 선택): 내 선호 태그·자주 평가하는 카테고리로 인기 영상을 줄 세움 (RecommendationRepository)
+// - 영상 줄 ⋮: 이 동영상 / 이 채널 관심 없음 (HiddenContentRepository, 모든 목록에서 거름)
 // - 구독 채널 칩: YouTube 연동한 계정의 구독 채널 새 영상 (평가하기 탭에서 옮겨 옴, 같은 30분 캐시를 쓴다)
 public class CategoryFragment extends Fragment {
 
@@ -43,6 +51,8 @@ public class CategoryFragment extends Fragment {
 
     private final VideoRepository videoRepository = new VideoRepository();
     private final YouTubeAccountRepository youTubeAccountRepository = new YouTubeAccountRepository();
+    private final HiddenContentRepository hiddenRepository = new HiddenContentRepository();
+    private final RecommendationRepository recommendationRepository = new RecommendationRepository();
     // 인기순 다음 페이지 토큰. null이면 더 받을 게 없음(차트 끝이거나 평점순)
     private String nextPageToken;
     private boolean loadingMore;
@@ -68,7 +78,7 @@ public class CategoryFragment extends Fragment {
             }
         });
 
-        adapter = new CategoryVideoAdapter(videos);
+        adapter = new CategoryVideoAdapter(videos, this::showHideMenu);
 
         binding.categoryList.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.categoryList.setAdapter(adapter);
@@ -77,7 +87,7 @@ public class CategoryFragment extends Fragment {
             if(checkIds.isEmpty()) return;
             Chip chip = chipGroup.findViewById(checkIds.get(0));
             currentCategoryId = (String) chip.getTag();
-            setSubscribedMode(isSubscribedChip());
+            setSubscribedMode(isSubscribedChip() || isRecommendedChip());   // 추천·구독 채널은 정렬 칩이 필요 없다
             reload(false);
         });
 
@@ -89,12 +99,18 @@ public class CategoryFragment extends Fragment {
         binding.categoryRefresh.setOnRefreshListener(() -> reload(true));
 
         setupLoadMore();
-        loadPopular();
+        setSubscribedMode(true);   // 처음 칩은 "추천" → 정렬 칩 숨김
+        // 관심 없음 목록을 먼저 읽고 첫 목록을 받는다 (숨긴 영상이 잠깐 보였다 사라지지 않게)
+        hiddenRepository.ensureLoaded().addOnCompleteListener(t -> {
+            if (binding != null) reload(false);
+        });
     }
 
     // 지금 고른 칩·정렬에 맞게 목록을 다시 받는다. forceRefresh: 당겨서 새로고침 (구독 채널 30분 캐시 무시)
     private void reload(boolean forceRefresh) {
-        if (isSubscribedChip()) {
+        if (isRecommendedChip()) {
+            loadRecommended();
+        } else if (isSubscribedChip()) {
             loadSubscribed(forceRefresh);
         } else if (binding.categorySortGroup.getCheckedChipId() == R.id.chip_sort_rating) {
             loadRating();
@@ -105,6 +121,66 @@ public class CategoryFragment extends Fragment {
 
     private boolean isSubscribedChip() {
         return binding.categoryChipGroup.getCheckedChipId() == R.id.chip_category_subscribed;
+    }
+
+    private boolean isRecommendedChip() {
+        return binding.categoryChipGroup.getCheckedChipId() == R.id.chip_category_recommended;
+    }
+
+    // 추천: 내 성향(선호 태그·자주 평가하는 카테고리)으로 인기 영상을 다시 줄 세운다 (RecommendationRepository)
+    private void loadRecommended() {
+        if (!binding.categoryRefresh.isRefreshing()) {
+            binding.categoryLoading.setVisibility(View.VISIBLE);
+        }
+        binding.categoryMessage.setVisibility(View.GONE);
+        nextPageToken = null;   // 추천은 한 번에 받는다
+        loadingMore = false;
+        int request = ++requestId;
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        if (user == null) {
+            loadPopular();
+            return;
+        }
+        recommendationRepository.load(user.getUid(), new RecommendationRepository.Callback() {
+            @Override
+            public void onLoaded(@NonNull List<Video> result, boolean personalized) {
+                if (binding == null || request != requestId) return;
+                showVideos(result, request, getString(R.string.category_recommended_empty));
+            }
+
+            @Override
+            public void onError(@NonNull Exception error) {
+                if (binding == null || request != requestId) return;
+                showVideos(new ArrayList<>(), request, YouTubeErrorMessage.of(requireContext(), error));
+            }
+        });
+    }
+
+    // ⋮ → 이 동영상 / 이 채널 관심 없음. 바로 목록에서 빼고, 아래 알림의 "실행 취소"로 되돌릴 수 있다
+    private void showHideMenu(View anchor, Video video) {
+        PopupMenu menu = new PopupMenu(requireContext(), anchor);
+        menu.getMenu().add(0, 1, 0, R.string.hidden_video);
+        if (video.getChannelId() != null && !video.getChannelId().isEmpty()) {
+            menu.getMenu().add(0, 2, 1, R.string.hidden_channel);
+        }
+        menu.setOnMenuItemClickListener(item -> {
+            boolean channel = item.getItemId() == 2;
+            if (channel) hiddenRepository.hideChannel(video);
+            else hiddenRepository.hideVideo(video);
+            List<Video> visible = HiddenContentRepository.filter(videos);
+            videos.clear();
+            videos.addAll(visible);
+            adapter.notifyDataSetChanged();
+            Snackbar.make(binding.getRoot(), channel ? R.string.hidden_channel_done : R.string.hidden_video_done,
+                    Snackbar.LENGTH_LONG)
+                .setAction(R.string.hidden_undo, v -> {
+                    hiddenRepository.unhide(channel, channel ? video.getChannelId() : video.getVideoId());
+                    reload(false);
+                })
+                .show();
+            return true;
+        });
+        menu.show();
     }
 
     // 구독 채널을 고르면 정렬 칩(인기순·평점순)은 의미가 없어서 숨긴다 (구독 영상은 최신 업로드순)
@@ -162,7 +238,7 @@ public class CategoryFragment extends Fragment {
     private void showVideos(List<Video> result, int request, String emptyMessage) {
         hideLoading();
         videos.clear();
-        videos.addAll(result);
+        videos.addAll(HiddenContentRepository.filter(result));
         adapter.notifyDataSetChanged();
         binding.categoryList.scrollToPosition(0);
         if (videos.isEmpty()) {
@@ -190,7 +266,7 @@ public class CategoryFragment extends Fragment {
                 }
                 hideLoading();
                 videos.clear();
-                videos.addAll(page.videos);
+                videos.addAll(HiddenContentRepository.filter(page.videos));
                 nextPageToken = page.nextPageToken;
                 adapter.notifyDataSetChanged();
                 binding.categoryList.scrollToPosition(0);
@@ -228,9 +304,9 @@ public class CategoryFragment extends Fragment {
                 }
                 loadingMore = false;
                 int start = videos.size();
-                videos.addAll(page.videos);
+                videos.addAll(HiddenContentRepository.filter(page.videos));
                 nextPageToken = page.nextPageToken;
-                adapter.notifyItemRangeInserted(start, page.videos.size());
+                adapter.notifyItemRangeInserted(start, videos.size() - start);
                 attachRatings(page.videos, request);
             }
 
@@ -302,7 +378,7 @@ public class CategoryFragment extends Fragment {
                 }
                 hideLoading();
                 videos.clear();
-                videos.addAll(result);
+                videos.addAll(HiddenContentRepository.filter(result));
                 adapter.notifyDataSetChanged();
                 binding.categoryList.scrollToPosition(0);
                 if (videos.isEmpty()) {

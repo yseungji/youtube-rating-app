@@ -8,6 +8,10 @@
     <!-- 구독자 123만명 -->
     <string name="video_detail_subscribers">구독자 %1$s명</string>
     <string name="video_detail_share_my_rating">내 평가 공유하기</string>
+    <string name="video_detail_browse_app">Viewit 둘러보기</string>
+    <string name="video_detail_pip_unsupported">이 기기에서는 작은 창으로 볼 수 없어요</string>
+    <!-- 구독자 123만명 · 조회수 45만회 -->
+    <string name="video_detail_channel_meta">%1$s · %2$s</string>
     <string name="video_detail_open_youtube">YouTube에서 보기</string>
     <string name="video_detail_missing_ids">영상 정보가 없습니다. 평가할 영상을 선택해 주세요.</string>
     <string name="video_detail_rating_loading">내 평가를 불러오는 중…</string>

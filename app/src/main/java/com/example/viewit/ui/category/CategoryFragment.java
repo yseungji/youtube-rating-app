@@ -58,6 +58,7 @@ public class CategoryFragment extends Fragment {
     private boolean loadingMore;
     // 칩을 빨리 바꿔 응답이 늦게 도착해도 예전 요청 결과로 목록을 덮지 않도록 요청마다 번호를 붙인다
     private int requestId;
+    private static final int MIN_VISIBLE = 10;   // 인기순에서 이보다 적게 보이면 다음 페이지를 이어 받는다
 
     @Nullable
     @Override
@@ -82,12 +83,15 @@ public class CategoryFragment extends Fragment {
 
         binding.categoryList.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.categoryList.setAdapter(adapter);
+        // 줄 사이 얇은 구분선
+        binding.categoryList.addItemDecoration(new androidx.recyclerview.widget.DividerItemDecoration(
+            requireContext(), androidx.recyclerview.widget.DividerItemDecoration.VERTICAL));
 
         binding.categoryChipGroup.setOnCheckedStateChangeListener((chipGroup, checkIds) -> {
             if(checkIds.isEmpty()) return;
             Chip chip = chipGroup.findViewById(checkIds.get(0));
             currentCategoryId = (String) chip.getTag();
-            setSubscribedMode(isSubscribedChip() || isRecommendedChip());   // 추천·구독 채널은 정렬 칩이 필요 없다
+            setSubscribedMode(isSubscribedChip());   // 구독 채널은 정렬 칩이 필요 없다
             reload(false);
         });
 
@@ -97,9 +101,12 @@ public class CategoryFragment extends Fragment {
         });
 
         binding.categoryRefresh.setOnRefreshListener(() -> reload(true));
+        // 롱폼/쇼츠: 이미 받은 목록을 다시 거르지 않고 새로 받는다 (인기순은 쇼츠가 적어서 페이지를 더 받을 수 있게)
+        binding.categoryFormatGroup.setOnCheckedStateChangeListener((group, ids) -> {
+            if (!ids.isEmpty()) reload(false);
+        });
 
         setupLoadMore();
-        setSubscribedMode(true);   // 처음 칩은 "추천" → 정렬 칩 숨김
         // 관심 없음 목록을 먼저 읽고 첫 목록을 받는다 (숨긴 영상이 잠깐 보였다 사라지지 않게)
         hiddenRepository.ensureLoaded().addOnCompleteListener(t -> {
             if (binding != null) reload(false);
@@ -108,10 +115,10 @@ public class CategoryFragment extends Fragment {
 
     // 지금 고른 칩·정렬에 맞게 목록을 다시 받는다. forceRefresh: 당겨서 새로고침 (구독 채널 30분 캐시 무시)
     private void reload(boolean forceRefresh) {
-        if (isRecommendedChip()) {
-            loadRecommended();
-        } else if (isSubscribedChip()) {
+        if (isSubscribedChip()) {
             loadSubscribed(forceRefresh);
+        } else if (isRecommendedChip()) {
+            loadRecommended();
         } else if (binding.categorySortGroup.getCheckedChipId() == R.id.chip_sort_rating) {
             loadRating();
         } else {
@@ -124,7 +131,26 @@ public class CategoryFragment extends Fragment {
     }
 
     private boolean isRecommendedChip() {
-        return binding.categoryChipGroup.getCheckedChipId() == R.id.chip_category_recommended;
+        return binding.categorySortGroup.getCheckedChipId() == R.id.chip_sort_recommended;
+    }
+
+    private boolean showingShorts() {
+        return binding.categoryFormatGroup.getCheckedChipId() == R.id.chip_format_shorts;
+    }
+
+    // 숨긴 것(관심 없음)과 지금 형식(롱폼/쇼츠)에 안 맞는 것을 뺀다
+    private List<Video> visible(List<Video> list) {
+        boolean shorts = showingShorts();
+        List<Video> out = new ArrayList<>();
+        for (Video v : HiddenContentRepository.filter(list)) {
+            if (v.isShorts() == shorts) out.add(v);
+        }
+        return out;
+    }
+
+    // 지금 형식에 맞는 빈 목록 안내 (쇼츠면 "쇼츠가 없어요")
+    private String emptyFor(String longFormMessage) {
+        return showingShorts() ? getString(R.string.category_shorts_empty) : longFormMessage;
     }
 
     // 추천: 내 성향(선호 태그·자주 평가하는 카테고리)으로 인기 영상을 다시 줄 세운다 (RecommendationRepository)
@@ -141,11 +167,11 @@ public class CategoryFragment extends Fragment {
             loadPopular();
             return;
         }
-        recommendationRepository.load(user.getUid(), new RecommendationRepository.Callback() {
+        recommendationRepository.load(user.getUid(), currentCategoryId, new RecommendationRepository.Callback() {
             @Override
             public void onLoaded(@NonNull List<Video> result, boolean personalized) {
                 if (binding == null || request != requestId) return;
-                showVideos(result, request, getString(R.string.category_recommended_empty));
+                showVideos(result, request, emptyFor(getString(R.string.category_recommended_empty)));
             }
 
             @Override
@@ -167,9 +193,9 @@ public class CategoryFragment extends Fragment {
             boolean channel = item.getItemId() == 2;
             if (channel) hiddenRepository.hideChannel(video);
             else hiddenRepository.hideVideo(video);
-            List<Video> visible = HiddenContentRepository.filter(videos);
+            List<Video> left = visible(videos);
             videos.clear();
-            videos.addAll(visible);
+            videos.addAll(left);
             adapter.notifyDataSetChanged();
             Snackbar.make(binding.getRoot(), channel ? R.string.hidden_channel_done : R.string.hidden_video_done,
                     Snackbar.LENGTH_LONG)
@@ -238,7 +264,7 @@ public class CategoryFragment extends Fragment {
     private void showVideos(List<Video> result, int request, String emptyMessage) {
         hideLoading();
         videos.clear();
-        videos.addAll(HiddenContentRepository.filter(result));
+        videos.addAll(visible(result));
         adapter.notifyDataSetChanged();
         binding.categoryList.scrollToPosition(0);
         if (videos.isEmpty()) {
@@ -266,14 +292,12 @@ public class CategoryFragment extends Fragment {
                 }
                 hideLoading();
                 videos.clear();
-                videos.addAll(HiddenContentRepository.filter(page.videos));
+                videos.addAll(visible(page.videos));
                 nextPageToken = page.nextPageToken;
                 adapter.notifyDataSetChanged();
                 binding.categoryList.scrollToPosition(0);
-                if (videos.isEmpty()) {
-                    showMessage(getString(R.string.category_empty));
-                }
                 attachRatings(page.videos, request);
+                fillUpOrShowEmpty();
             }
 
             @Override
@@ -287,6 +311,15 @@ public class CategoryFragment extends Fragment {
                 showMessage(YouTubeErrorMessage.of(requireContext(), error));
             }
         });
+    }
+
+    // 거른 뒤(쇼츠만 등) 너무 적으면 다음 페이지를 이어 받고, 차트 끝인데도 비었으면 안내
+    private void fillUpOrShowEmpty() {
+        if (videos.size() < MIN_VISIBLE && nextPageToken != null) {
+            loadMorePopular();
+        } else if (videos.isEmpty()) {
+            showMessage(emptyFor(getString(R.string.category_empty)));
+        }
     }
 
     // 인기순 다음 페이지를 받아 목록 끝에 붙인다. 실패하면 조용히 멈추고, 다시 내리면 다시 시도한다
@@ -304,10 +337,11 @@ public class CategoryFragment extends Fragment {
                 }
                 loadingMore = false;
                 int start = videos.size();
-                videos.addAll(HiddenContentRepository.filter(page.videos));
+                videos.addAll(visible(page.videos));
                 nextPageToken = page.nextPageToken;
                 adapter.notifyItemRangeInserted(start, videos.size() - start);
                 attachRatings(page.videos, request);
+                fillUpOrShowEmpty();
             }
 
             @Override
@@ -378,11 +412,11 @@ public class CategoryFragment extends Fragment {
                 }
                 hideLoading();
                 videos.clear();
-                videos.addAll(HiddenContentRepository.filter(result));
+                videos.addAll(visible(result));
                 adapter.notifyDataSetChanged();
                 binding.categoryList.scrollToPosition(0);
                 if (videos.isEmpty()) {
-                    showMessage(getString(R.string.category_rating_empty));
+                    showMessage(emptyFor(getString(R.string.category_rating_empty)));
                 }
             }
 

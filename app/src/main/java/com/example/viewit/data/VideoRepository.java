@@ -241,6 +241,22 @@ public class VideoRepository {
         if (batch != null) {
             commit(batch);
         }
+        saveVertical(fetched);
+    }
+
+    // 세로 영상 여부는 따로 저장한다. firestore.rules의 영상 필드에 vertical이 아직 없으면(콘솔 미반영)
+    // 이 쓰기만 거절되고 위의 영상 정보 저장은 영향을 받지 않는다
+    private void saveVertical(List<Video> fetched) {
+        WriteBatch batch = null;
+        int count = 0;
+        for (Video video : fetched) {
+            if (video.getVertical() == null) continue;
+            batch = batchFor(batch, count++);
+            batch.update(videos.document(video.getVideoId()), "vertical", video.getVertical());
+        }
+        if (batch != null) {
+            batch.commit().addOnFailureListener(e -> Log.w(TAG, "vertical 저장 실패 (규칙 반영 전이면 정상)", e));
+        }
     }
 
     // 쓰기가 한도만큼 쌓이면 지금 묶음을 보내고 새 묶음을 시작한다

@@ -357,6 +357,7 @@ test('videos: 로그인한 사람은 정해진 영상 정보·집계 필드만 �
 test('videos: 정해지지 않은 필드·삭제·로그인 안 한 읽기는 막는다', async () => {
   await assertFails(bob().doc('videos/v3').set({ title: 'x', hacked: true }));
   await assertFails(bob().doc('videos/v1').update({ hacked: true }));
+  await assertSucceeds(bob().doc('videos/v1').update({ vertical: true }));   // 쇼츠(세로 영상) 여부
   await assertFails(bob().doc('videos/v1').delete());
   await assertFails(guest().doc('videos/v1').get());
 });

@@ -60,8 +60,11 @@ public final class YouTubeApi {
     private static final String REVOKE_URL = "https://oauth2.googleapis.com/revoke";
     // 필요한 필드만 받아 응답 크기를 줄인다. 사용량(1유닛)은 같다
     private static final String VIDEO_FIELDS =
-            "items(id,snippet(title,channelId,channelTitle,categoryId,publishedAt,thumbnails),contentDetails/duration)";
+            "items(id,snippet(title,channelId,channelTitle,categoryId,publishedAt,thumbnails),contentDetails/duration,"
+            + "player(embedWidth,embedHeight))";
     private static final int MAX_IDS_PER_REQUEST = 50;
+    // player 크기를 받으려면 maxHeight가 있어야 한다. 크기 비율로 세로 영상(쇼츠)을 가린다 (사용량은 그대로 1유닛)
+    private static final String PLAYER_PROBE_HEIGHT = "640";
     private static final String POPULAR_REGION = "KR";
     private static final int POPULAR_MAX_RESULTS = 30;
     private static final int SEARCH_MAX_RESULTS = 50; // search.list 한 번의 최대치. 개수와 상관없이 100유닛
@@ -290,7 +293,8 @@ public final class YouTubeApi {
             throws YouTubeException {
         requireApiKey();
         Uri.Builder url = Uri.parse(VIDEOS_URL).buildUpon()
-                .appendQueryParameter("part", "snippet,contentDetails")
+                .appendQueryParameter("part", "snippet,contentDetails,player")
+                .appendQueryParameter("maxHeight", PLAYER_PROBE_HEIGHT)
                 .appendQueryParameter("chart", "mostPopular")
                 .appendQueryParameter("regionCode", POPULAR_REGION)
                 .appendQueryParameter("maxResults", String.valueOf(POPULAR_MAX_RESULTS))
@@ -387,7 +391,8 @@ public final class YouTubeApi {
         executor.execute(() -> {
             try {
                 String url = Uri.parse(VIDEOS_URL).buildUpon()
-                        .appendQueryParameter("part", "snippet,contentDetails")
+                        .appendQueryParameter("part", "snippet,contentDetails,player")
+                .appendQueryParameter("maxHeight", PLAYER_PROBE_HEIGHT)
                         .appendQueryParameter("myRating", "like")
                         .appendQueryParameter("maxResults", String.valueOf(YouTubeLimits.LIKED_VIDEOS))
                         .appendQueryParameter("fields", VIDEO_FIELDS)
@@ -559,7 +564,8 @@ public final class YouTubeApi {
 
         // 4) 영상 제목·채널·썸네일·길이. 50개까지 1유닛
         String videosUrl = Uri.parse(VIDEOS_URL).buildUpon()
-                .appendQueryParameter("part", "snippet,contentDetails")
+                .appendQueryParameter("part", "snippet,contentDetails,player")
+                .appendQueryParameter("maxHeight", PLAYER_PROBE_HEIGHT)
                 .appendQueryParameter("id", TextUtils.join(",", videoIds))
                 .appendQueryParameter("fields", VIDEO_FIELDS)
                 .build()
@@ -619,7 +625,8 @@ public final class YouTubeApi {
         for (int start = 0; start < videoIds.size(); start += MAX_IDS_PER_REQUEST) {
             List<String> chunk = videoIds.subList(start, Math.min(start + MAX_IDS_PER_REQUEST, videoIds.size()));
             String url = Uri.parse(VIDEOS_URL).buildUpon()
-                    .appendQueryParameter("part", "snippet,contentDetails")
+                    .appendQueryParameter("part", "snippet,contentDetails,player")
+                .appendQueryParameter("maxHeight", PLAYER_PROBE_HEIGHT)
                     .appendQueryParameter("id", TextUtils.join(",", chunk))
                     .appendQueryParameter("fields", VIDEO_FIELDS)
                     .appendQueryParameter("key", apiKey)

@@ -17,6 +17,7 @@ public class Video {
     private String thumbnailUrl;        // 썸네일 URL
     private String categoryId;          // YouTube 카테고리 ID
     private long durationSeconds;       // 재생 시간, 초
+    private Boolean vertical;           // 세로 영상(쇼츠)인지. YouTube 플레이어 크기로 판단, 모르면 null
     private Timestamp publishedAt;      // 영상 게시 시각
     private Timestamp fetchedAt;        // 영상 정보 수집 시각 (30일 지나면 다시 받기)
     // 아래는 ratings에서 계산하는 공개 평가 집계값. 일반 사용자가 직접 수정하지 않는다.
@@ -88,6 +89,21 @@ public class Video {
 
     public void setDurationSeconds(long durationSeconds) {
         this.durationSeconds = durationSeconds;
+    }
+
+    public Boolean getVertical() {
+        return vertical;
+    }
+
+    public void setVertical(Boolean vertical) {
+        this.vertical = vertical;
+    }
+
+    // 쇼츠(세로 영상)인지. 플레이어 크기를 모르면(예전 저장본) 1분 이하인지로 짐작한다
+    @com.google.firebase.firestore.Exclude
+    public boolean isShorts() {
+        if (vertical != null) return vertical;
+        return durationSeconds > 0 && durationSeconds <= 60;
     }
 
     public Timestamp getPublishedAt() {

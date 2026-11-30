@@ -107,6 +107,7 @@ Firestore
 |       |-- thumbnailUrl: String                     썸네일 URL
 |       |-- categoryId: String                       카테고리 ID
 |       |-- durationSeconds: Integer                 재생 시간, 초
+|       |-- vertical: Boolean                        세로 영상(쇼츠)인지. YouTube player.embedWidth/Height로 판단 (2026-12-01, 따로 저장해 규칙 반영 전에도 다른 필드 저장은 그대로)
 |       |-- publishedAt: Timestamp                   영상 게시 시각
 |       |-- fetchedAt: Timestamp                     영상 정보 수집 시각
 |       |-- publicRatingCount: Integer               공개 평가 수

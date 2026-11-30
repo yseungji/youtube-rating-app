@@ -38,13 +38,18 @@ class CategoryVideoViewHolder extends RecyclerView.ViewHolder {
         itemBinding.categoryVideoChannel.setText(video.getChannelTitle());
         //평가의 유무에 따라 출력 메세지를 다르게 했다.
         long count = video.getPublicRatingCount();
+        android.content.Context context = itemBinding.getRoot().getContext();
         if (count > 0) {
             String average = RatingFormat.averageText(video.getRatingAverage(), count);
-            itemBinding.categoryVideoRating.setText(
-                itemBinding.getRoot().getContext().getString(R.string.category_rating, average, count));
+            itemBinding.categoryVideoRating.setText(context.getString(R.string.category_rating, average, count));
+            itemBinding.categoryVideoRating.setBackgroundResource(R.drawable.bg_rating_pill);
+            itemBinding.categoryVideoRating.setTextColor(androidx.core.content.ContextCompat.getColor(context, R.color.brand_orange));
         } else {
             itemBinding.categoryVideoRating.setText(R.string.category_no_rating);
+            itemBinding.categoryVideoRating.setBackgroundResource(R.drawable.bg_rating_pill_empty);
+            itemBinding.categoryVideoRating.setTextColor(androidx.core.content.ContextCompat.getColor(context, R.color.text_secondary));
         }
+        itemBinding.categoryVideoShorts.setVisibility(video.isShorts() ? android.view.View.VISIBLE : android.view.View.GONE);
         //카테고리 fragement에서 영상 상세로 넘어갈 수 있다
         itemBinding.getRoot().setOnClickListener(v -> {
             Intent intent = new Intent(v.getContext(), VideoDetailActivity.class);

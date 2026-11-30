@@ -17,6 +17,7 @@
     <!-- viewit 브랜드 주황: 온보딩에서만 사용 (Figma UI4/TopicChip) -->
     <color name="brand_orange">#FFFF7A1A</color>
     <color name="brand_orange_soft">#FFFFE7D1</color>
+    <color name="channel_pill_bg">#FFFFF6EF</color>   <!-- 영상 상세 채널 카드 바탕 -->
 
     <!-- 프로필 배너·기본 프로필 사진 (Figma 확정안 D) -->
     <color name="profile_banner_start">#FFFCE6D4</color>        <!-- 기본 배너 위쪽 -->

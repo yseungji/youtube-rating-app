@@ -36,32 +36,37 @@ public class RecommendationRepository {
     private final TasteRepository tasteRepository = new TasteRepository();
     private final HiddenContentRepository hiddenRepository = new HiddenContentRepository();
 
-    public void load(@NonNull String myUid, @NonNull Callback callback) {
+    // categoryId가 null("전체")이면 전체 + 자주 평가하는 카테고리 2개의 인기 차트에서, 아니면 그 카테고리 인기 차트에서 고른다
+    public void load(@NonNull String myUid, String categoryId, @NonNull Callback callback) {
         hiddenRepository.ensureLoaded().addOnCompleteListener(h ->
             tasteRepository.load(myUid, null, new TasteRepository.Callback() {
                 @Override
                 public void onLoaded(@NonNull TasteRepository.Taste taste) {
-                    loadCandidates(taste, callback);
+                    loadCandidates(taste, categoryId, callback);
                 }
 
                 @Override
                 public void onError(@NonNull Exception error) {
-                    loadCandidates(new TasteRepository.Taste(), callback);   // 성향 없이 인기순
+                    loadCandidates(new TasteRepository.Taste(), categoryId, callback);   // 성향 없이 인기순
                 }
             }));
     }
 
-    private void loadCandidates(TasteRepository.Taste taste, Callback callback) {
+    private void loadCandidates(TasteRepository.Taste taste, String categoryId, Callback callback) {
         List<String> categories = new ArrayList<>();
-        categories.add(null);   // 전체 인기 차트
-        for (int i = 0; i < taste.categories.size() && i < TOP_CATEGORIES; i++) {
-            categories.add(taste.categories.get(i).key);
+        if (categoryId != null) {
+            categories.add(categoryId);
+        } else {
+            categories.add(null);   // 전체 인기 차트
+            for (int i = 0; i < taste.categories.size() && i < TOP_CATEGORIES; i++) {
+                categories.add(taste.categories.get(i).key);
+            }
         }
         Map<String, Video> candidates = new LinkedHashMap<>();   // 차트 순서를 지킨다
         AtomicInteger remaining = new AtomicInteger(categories.size());
         Exception[] firstError = new Exception[1];
-        for (String categoryId : categories) {
-            YouTubeApi.getInstance().fetchPopularVideos(categoryId, null, new YouTubeApi.Callback<YouTubeApi.PopularPage>() {
+        for (String chartCategory : categories) {
+            YouTubeApi.getInstance().fetchPopularVideos(chartCategory, null, new YouTubeApi.Callback<YouTubeApi.PopularPage>() {
                 @Override
                 public void onSuccess(YouTubeApi.PopularPage page) {
                     synchronized (candidates) {

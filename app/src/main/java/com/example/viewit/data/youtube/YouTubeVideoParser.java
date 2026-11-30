@@ -55,6 +55,11 @@ public final class YouTubeVideoParser {
         if (details != null) {
             video.setDurationSeconds(YouTubeDuration.toSeconds(details.optString("duration")));
         }
+        // 플레이어 크기(part=player + maxHeight)가 영상 비율을 따른다: 높이가 더 크면 세로 영상(쇼츠)
+        JSONObject player = item.optJSONObject("player");
+        if (player != null && player.optInt("embedWidth") > 0 && player.optInt("embedHeight") > 0) {
+            video.setVertical(player.optInt("embedHeight") > player.optInt("embedWidth"));
+        }
         video.setFetchedAt(fetchedAt);
         return video;
     }

@@ -144,6 +144,17 @@
     </style>
 
     <!-- 작은 썸네일 모서리 8 (목록 행) -->
+    <!-- 카테고리 화면 칩: 선택하면 주황 -->
+    <style name="Widget.Viewit.Chip.Category">
+        <item name="chipBackgroundColor">@color/chip_category_bg</item>
+        <item name="android:textColor">@color/chip_category_text</item>
+    </style>
+
+    <!-- 카테고리 목록 썸네일: 더 둥글게 -->
+    <style name="ShapeAppearance.Viewit.Thumbnail.Category">
+        <item name="cornerSize">12dp</item>
+    </style>
+
     <style name="ShapeAppearance.Viewit.Thumbnail.Small">
         <item name="cornerSize">@dimen/space_s</item>
     </style>

@@ -122,6 +122,12 @@ public class VideoDetailActivity extends AppCompatActivity {
     // 나중에 보낸 요청보다 먼저 보낸 요청이 늦게 도착해 화면을 덮는 것을 막는다.
     private int publicStatisticsRequest;
     private boolean fullscreenMode;
+    private boolean shortsVideo;            // 세로 영상(쇼츠)이면 플레이어·전체화면·작은 창을 세로로
+    private boolean browseAfterPip;         // "Viewit 둘러보기"로 작은 창이 되면 앱 메인으로
+    private String subscribersText = "";    // 채널 카드 둘째 줄
+    private String viewsText = "";
+    // 작은 창으로 떠 있는 상세 화면 (다른 영상을 열면 닫아서 플레이어가 둘 돌지 않게)
+    private static java.lang.ref.WeakReference<VideoDetailActivity> pipActivity;
     // 플레이어 전체화면 버튼 (장주원): 버튼으로 들어간 전체화면인지, 들어가기 전에 세로였는지
     private boolean playerFullscreen;
     private boolean enteredFullscreenFromPortrait;
@@ -179,6 +185,12 @@ public class VideoDetailActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // 작은 창으로 보던 다른 영상이 있으면 닫는다 (새 영상만 재생)
+        VideoDetailActivity previous = pipActivity == null ? null : pipActivity.get();
+        if (previous != null && previous != this && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                && previous.isInPictureInPictureMode()) {
+            previous.finishAndRemoveTask();
+        }
         Log.d(TAG, "onCreate: savedState=" + (savedInstanceState != null)
                 + ", launchedForResult=" + (getCallingActivity() != null));
         WindowCompat.enableEdgeToEdge(getWindow());
@@ -247,6 +259,7 @@ public class VideoDetailActivity extends AppCompatActivity {
         headerBinding.videoId.setText(getString(R.string.video_detail_video_id, videoId));
         headerBinding.ratingPanel.setCategoryId(categoryId);
         headerBinding.videoOpenYoutube.setOnClickListener(v -> YouTubeLinks.open(this, videoId));
+        headerBinding.videoBrowseApp.setOnClickListener(v -> browseAppWithPip());
         // 앱 안 플레이어(4.2): 재생 시작 시 앱 시청 기록(5.1)을 users/{uid}/watchHistory/{videoId}에 기록한다.
         final WatchHistoryRepository watchHistoryRepository = new WatchHistoryRepository();
         binding.videoPlayer.setOnPlaybackStartedListener(new VideoPlayerView.OnPlaybackStartedListener() {
@@ -1019,6 +1032,7 @@ public class VideoDetailActivity extends AppCompatActivity {
                 headerBinding.videoCategory.setText(getString(
                         R.string.video_detail_category_id, CategoryNames.of(VideoDetailActivity.this, categoryId)));
                 loadChannelInfo(video.getChannelId());
+                resolveShorts(video);
                 headerBinding.ratingPanel.setCategoryId(categoryId);
                 binding.videoPlayer.setThumbnailUrl(video.getThumbnailUrl());
             }
@@ -1052,13 +1066,10 @@ public class VideoDetailActivity extends AppCompatActivity {
                         .error(R.drawable.avatar_default)
                         .circleCrop()
                         .into(headerBinding.videoChannelAvatar);
-                if (info.subscriberCount == ChannelInfo.HIDDEN) {
-                    headerBinding.videoChannelSubscribers.setVisibility(View.GONE);
-                } else {
-                    headerBinding.videoChannelSubscribers.setText(getString(R.string.video_detail_subscribers,
-                            ViewCountFormat.format(VideoDetailActivity.this, info.subscriberCount)));
-                    headerBinding.videoChannelSubscribers.setVisibility(View.VISIBLE);
-                }
+                subscribersText = info.subscriberCount == ChannelInfo.HIDDEN ? ""
+                        : getString(R.string.video_detail_subscribers,
+                            ViewCountFormat.format(VideoDetailActivity.this, info.subscriberCount));
+                renderChannelMeta();
             }
 
             @Override
@@ -1087,15 +1098,34 @@ public class VideoDetailActivity extends AppCompatActivity {
     @Override
     protected void onUserLeaveHint() {
         super.onUserLeaveHint();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && binding != null
-                && binding.videoPlayer.isPlaying() && !isInPictureInPictureMode()) {
-            try {
-                enterPictureInPictureMode(new PictureInPictureParams.Builder()
-                        .setAspectRatio(new Rational(16, 9))
-                        .build());
-            } catch (IllegalStateException e) {
-                Log.w(TAG, "화면 속 화면 실패", e);   // 기기에서 꺼 둔 경우
-            }
+        if (binding != null && binding.videoPlayer.isPlaying()) {
+            enterPip();
+        }
+    }
+
+    // 작은 창으로 바꾼다. 쇼츠는 세로(9:16), 나머지는 16:9. 못 하면 false
+    private boolean enterPip() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || isInPictureInPictureMode()) {
+            return false;
+        }
+        try {
+            boolean ok = enterPictureInPictureMode(new PictureInPictureParams.Builder()
+                    .setAspectRatio(shortsVideo ? new Rational(9, 16) : new Rational(16, 9))
+                    .build());
+            if (ok) pipActivity = new java.lang.ref.WeakReference<>(this);
+            return ok;
+        } catch (IllegalStateException e) {
+            Log.w(TAG, "화면 속 화면 실패", e);   // 기기 설정에서 꺼 둔 경우
+            return false;
+        }
+    }
+
+    // "Viewit 둘러보기": 영상을 작은 창으로 띄우고 앱 메인으로 간다 (작은 창을 누르면 다시 이 화면)
+    private void browseAppWithPip() {
+        browseAfterPip = true;
+        if (!enterPip()) {
+            browseAfterPip = false;
+            makeToast(R.string.video_detail_pip_unsupported);
         }
     }
 
@@ -1106,6 +1136,17 @@ public class VideoDetailActivity extends AppCompatActivity {
             return;
         }
         // 작은 창에서는 영상만 보이게 (앱바·평가 목록 숨김). 돌아오면 원래대로
+        if (inPip && browseAfterPip) {
+            browseAfterPip = false;
+            Intent main = new Intent(this, MainActivity.class);
+            main.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+            startActivity(main);
+        }
+        if (!inPip && getLifecycle().getCurrentState() == androidx.lifecycle.Lifecycle.State.CREATED) {
+            // 작은 창을 X로 닫음 → 이 화면도 끝낸다 (빈 화면이 최근 앱에 남지 않게)
+            finishAndRemoveTask();
+            return;
+        }
         if (inPip) {
             binding.videoAppBar.setVisibility(View.GONE);
             binding.videoDivider.setVisibility(View.GONE);
@@ -1139,15 +1180,56 @@ public class VideoDetailActivity extends AppCompatActivity {
         });
     }
 
-    // "조회수 1.2만회 · #a #b #c". 조회수를 숨긴 영상이면 해시태그만, 둘 다 없으면 ""
+    // 조회수는 채널 카드("구독자 · 조회수")로, 해시태그만 돌려준다 (없으면 "")
     private String buildExtrasLine(VideoExtras extras) {
-        String views = extras.getViewCount() == VideoExtras.UNKNOWN ? ""
+        viewsText = extras.getViewCount() == VideoExtras.UNKNOWN ? ""
                 : getString(R.string.video_detail_views, ViewCountFormat.format(this, extras.getViewCount()));
-        String tags = TextUtils.join(" ", extras.getHashtags());
-        if (views.isEmpty()) {
-            return tags;
+        renderChannelMeta();
+        return TextUtils.join(" ", extras.getHashtags());
+    }
+
+    // 채널 카드 둘째 줄: "구독자 123만명 · 조회수 45만회" (있는 것만)
+    private void renderChannelMeta() {
+        String line;
+        if (subscribersText.isEmpty()) line = viewsText;
+        else if (viewsText.isEmpty()) line = subscribersText;
+        else line = getString(R.string.video_detail_channel_meta, subscribersText, viewsText);
+        headerBinding.videoChannelSubscribers.setText(line);
+        headerBinding.videoChannelSubscribers.setVisibility(line.isEmpty() ? View.GONE : View.VISIBLE);
+    }
+
+    // ---------- 쇼츠(세로 영상) ----------
+
+    // 세로 영상이면 플레이어를 세로로 길게, 전체화면도 세로로, 작은 창도 세로 비율로
+    private void applyShorts(@Nullable Boolean vertical) {
+        if (vertical == null || binding == null) return;
+        shortsVideo = vertical;
+        applyFullscreenForOrientation(getResources().getConfiguration().orientation);
+    }
+
+    // 저장본에 세로 여부가 없으면 YouTube에서 한 번 받는다 (1유닛)
+    private void resolveShorts(Video video) {
+        if (video.getVertical() != null) {
+            applyShorts(video.getVertical());
+            return;
         }
-        return tags.isEmpty() ? views : getString(R.string.video_detail_stats, views, tags);
+        YouTubeApi.getInstance().fetchVideo(videoId, new YouTubeApi.Callback<Video>() {
+            @Override
+            public void onSuccess(Video fresh) {
+                if (!isDestroyed()) applyShorts(fresh.getVertical());
+            }
+
+            @Override
+            public void onError(YouTubeException error) {
+                // 모르면 가로로 둔다
+            }
+        });
+    }
+
+    // 세로 영상 플레이어 높이: 화면 너비의 16/9, 단 화면 높이의 60%까지
+    private int shortsPlayerHeight() {
+        android.util.DisplayMetrics m = getResources().getDisplayMetrics();
+        return Math.min(Math.round(m.widthPixels * 16f / 9f), Math.round(m.heightPixels * 0.6f));
     }
 
     // 조회수·해시태그 한 줄 보여 주기 (빈 문자열이면 숨김)
@@ -1260,11 +1342,15 @@ public class VideoDetailActivity extends AppCompatActivity {
         binding.videoFullscreenContainer.setVisibility(playerFullscreen ? View.VISIBLE : View.GONE);
 
         ViewGroup.LayoutParams playerParams = binding.videoPlayer.getLayoutParams();
-        playerParams.height = landscape
-                ? ViewGroup.LayoutParams.MATCH_PARENT
-                : ViewGroup.LayoutParams.WRAP_CONTENT;
+        if (landscape) {
+            playerParams.height = ViewGroup.LayoutParams.MATCH_PARENT;
+        } else if (shortsVideo) {
+            playerParams.height = shortsPlayerHeight();   // 쇼츠는 세로로 길게
+        } else {
+            playerParams.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+        }
         binding.videoPlayer.setLayoutParams(playerParams);
-        binding.videoPlayer.setFullscreen(landscape);
+        binding.videoPlayer.setFullscreen(landscape || shortsVideo);
 
         binding.getRoot().setBackgroundColor(ContextCompat.getColor(
                 this, landscape ? R.color.accent_deep : R.color.bg_surface));
@@ -1320,8 +1406,10 @@ public class VideoDetailActivity extends AppCompatActivity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         fullscreenBackCallback.setEnabled(true);
         applyFullscreenForOrientation(getResources().getConfiguration().orientation);
-        // 휴대폰을 어느 쪽으로 눕혀도 가로로 보이게 고정한다
-        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        // 쇼츠는 세로 전체화면, 나머지는 휴대폰을 어느 쪽으로 눕혀도 가로로 보이게 고정한다
+        setRequestedOrientation(shortsVideo
+                ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
     }
 
     private void exitPlayerFullscreen() {

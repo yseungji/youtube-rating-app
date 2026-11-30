@@ -105,21 +105,25 @@ public class TasteRepository {
         List<Rating> list = new ArrayList<>();
         for (DocumentSnapshot doc : result.getDocuments()) {
             Rating rating = doc.toObject(Rating.class);
-            if (rating != null && rating.getScore() >= 1 && rating.getScore() <= 5) list.add(rating);
+            // 2026-11-30(#65): 점수가 0.5~5.0 소수(0.1 단위)로 바뀌었다
+            if (rating != null && Rating.isValidScore(rating.getScore())) list.add(rating);
         }
         return list;
     }
 
     private static void fillStats(Taste taste, List<Rating> ratings) {
-        long sum = 0;
-        for (int s = 1; s <= 5; s++) taste.distribution.put("s" + s, 0L);
+        double sum = 0;
+        for (int bucket = Rating.MIN_BUCKET; bucket <= Rating.MAX_SCORE; bucket++) {
+            taste.distribution.put(Video.distributionKey(bucket), 0L);
+        }
         for (Rating r : ratings) {
             sum += r.getScore();
-            String key = "s" + r.getScore();
+            // 분포 막대는 영상 상세와 같은 구간 (0.5~1.9 → 1, …, 5.0 → 5)
+            String key = Video.distributionKey(Rating.distributionBucket(r.getScore()));
             taste.distribution.put(key, taste.distribution.get(key) + 1);
         }
         taste.count = ratings.size();
-        taste.average = ratings.isEmpty() ? 0 : (double) sum / ratings.size();
+        taste.average = ratings.isEmpty() ? 0 : Rating.roundToTenth(sum / ratings.size());
     }
 
     private static void fillCategories(Taste taste, List<Rating> ratings) {
@@ -131,22 +135,22 @@ public class TasteRepository {
         taste.categories.addAll(top(counts, ratings.size()));
     }
 
-    // 일치도 = 100 - (같이 평가한 영상의 평균 별점 차이 ÷ 최대 차이 4 × 100)
+    // 일치도 = 100 - (같이 평가한 영상의 평균 별점 차이 ÷ 최대 차이(5.0 - 0.5 = 4.5) × 100)
     private static void fillMatch(Taste taste, List<Rating> owner, List<Rating> viewer) {
-        Map<String, Long> mine = new HashMap<>();
+        Map<String, Double> mine = new HashMap<>();
         for (Rating r : viewer) mine.put(r.getVideoId(), r.getScore());
-        long diffSum = 0;
+        double diffSum = 0;
         int common = 0;
         for (Rating r : owner) {
-            Long my = mine.get(r.getVideoId());
+            Double my = mine.get(r.getVideoId());
             if (my == null) continue;
             diffSum += Math.abs(my - r.getScore());
             common++;
         }
         taste.commonCount = common;
         if (common > 0) {
-            double avgDiff = (double) diffSum / common;
-            taste.matchPercent = (int) Math.round(100 - avgDiff / 4.0 * 100);
+            double maxDiff = Rating.MAX_SCORE - Rating.MIN_SCORE;
+            taste.matchPercent = (int) Math.round(100 - (diffSum / common) / maxDiff * 100);
         }
     }
 
@@ -180,7 +184,7 @@ public class TasteRepository {
         });
     }
 
-    // 선호 태그: 영상마다 (별점 - 2)만큼 그 영상의 해시태그에 점수를 더한다 (5점=3, 4점=2, 3점=1, 1~2점=0)
+    // 선호 태그: 영상마다 (별점 - 2)만큼 그 영상의 해시태그에 점수를 더한다 (5.0=3, 4.5=2.5, 3.0=1, 3점 미만=0)
     private void fillTags(Taste taste, List<Rating> ratings, Runnable next) {
         if (ratings.size() < MIN_RATINGS_FOR_TAGS) {
             next.run();
@@ -192,10 +196,10 @@ public class TasteRepository {
             return b.getCreatedAt().compareTo(a.getCreatedAt());
         });
         if (recent.size() > MAX_TAG_VIDEOS) recent = recent.subList(0, MAX_TAG_VIDEOS);
-        Map<String, Long> scores = new HashMap<>();
+        Map<String, Double> scores = new HashMap<>();
         List<String> ids = new ArrayList<>();
         for (Rating r : recent) {
-            if (r.getScore() >= 3) {
+            if (r.getScore() >= 3.0) {
                 scores.put(r.getVideoId(), r.getScore() - 2);
                 ids.add(r.getVideoId());
             }
@@ -208,26 +212,26 @@ public class TasteRepository {
             new com.example.viewit.data.youtube.YouTubeApi.Callback<Map<String, List<String>>>() {
                 @Override
                 public void onSuccess(Map<String, List<String>> byVideo) {
-                    Map<String, Integer> weights = new LinkedHashMap<>();
+                    Map<String, Double> weights = new LinkedHashMap<>();
                     Map<String, String> display = new HashMap<>();   // 같은 태그의 대소문자 다른 표기 → 처음 본 표기
                     for (Map.Entry<String, List<String>> e : byVideo.entrySet()) {
-                        Long weight = scores.get(e.getKey());
+                        Double weight = scores.get(e.getKey());
                         if (weight == null) continue;
                         for (String raw : e.getValue()) {
                             String tag = raw.startsWith("#") ? raw.substring(1) : raw;
                             String key = tag.toLowerCase(java.util.Locale.ROOT);
                             if (tag.isEmpty() || IGNORED_TAGS.contains(key)) continue;
                             if (!display.containsKey(key)) display.put(key, tag);
-                            weights.put(key, weights.getOrDefault(key, 0) + weight.intValue());
+                            weights.put(key, weights.getOrDefault(key, 0.0) + weight);
                         }
                     }
-                    List<Map.Entry<String, Integer>> entries = new ArrayList<>(weights.entrySet());
-                    entries.sort((a, b) -> b.getValue() - a.getValue());
-                    int max = entries.isEmpty() ? 1 : entries.get(0).getValue();
+                    List<Map.Entry<String, Double>> entries = new ArrayList<>(weights.entrySet());
+                    entries.sort((a, b) -> Double.compare(b.getValue(), a.getValue()));
+                    double max = entries.isEmpty() ? 1 : entries.get(0).getValue();
                     for (int i = 0; i < entries.size() && i < MAX_TAGS; i++) {
-                        Map.Entry<String, Integer> e = entries.get(i);
-                        taste.tags.add(new Share(display.get(e.getKey()), e.getValue(),
-                            Math.round(e.getValue() * 100f / max)));
+                        Map.Entry<String, Double> e = entries.get(i);
+                        taste.tags.add(new Share(display.get(e.getKey()), (int) Math.round(e.getValue()),
+                            (int) Math.round(e.getValue() * 100 / max)));
                     }
                     next.run();
                 }

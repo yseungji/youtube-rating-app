@@ -34,7 +34,6 @@ import com.example.viewit.R;
 import com.example.viewit.SettingsActivity;
 import com.example.viewit.data.BlockRepository;
 import com.example.viewit.data.FollowRepository;
-import com.example.viewit.data.PrivacyRepository;
 import com.example.viewit.data.ProfileRepository;
 import com.example.viewit.data.model.FirestorePaths;
 import com.example.viewit.data.model.Rating;
@@ -63,7 +62,6 @@ public class ProfileFragment extends Fragment {
     private ListenerRegistration userListener;
     private final FollowRepository followRepository = new FollowRepository();
     private final BlockRepository blockRepository = new BlockRepository();
-    private final PrivacyRepository privacyRepository = new PrivacyRepository();
     private final ProfileRepository profileRepository = new ProfileRepository();
 
     // 배너 고르기 화면(RatedVideosActivity 고르기 모드)에서 돌아오면 고른 영상을 저장한다 (6.1)
@@ -124,9 +122,17 @@ public class ProfileFragment extends Fragment {
                 tab.setIcon(R.drawable.ic_bookmark_outline);
                 tab.setContentDescription(R.string.profile_tab_watch_later);
             }
-            else {
-                tab.setIcon(R.drawable.ic_history); //최근 본 영상
+            else if(ProfileListFragment.TYPE_HISTORY.equals(type)){ //최근 본 영상
+                tab.setIcon(R.drawable.ic_history);
                 tab.setContentDescription(R.string.profile_tab_history);
+            }
+            else if(ProfilePagerAdapter.TYPE_SUBSCRIPTIONS.equals(type)){ //구독 채널 (다른 사람 프로필)
+                tab.setIcon(R.drawable.ic_subscriptions);
+                tab.setContentDescription(R.string.profile_tab_subscriptions);
+            }
+            else { //성향
+                tab.setIcon(R.drawable.ic_insights);
+                tab.setContentDescription(R.string.profile_tab_taste);
             }
         }).attach();
         setupStatusBarArea();
@@ -251,29 +257,18 @@ public class ProfileFragment extends Fragment {
         binding.profileBlockedNotice.emptyAction.setVisibility(View.VISIBLE);
         binding.profileBlockedNotice.emptyAction.setOnClickListener(v -> unblockUser());
         loadBlockedState();
-        loadVisibleTabs();
     }
 
-    // ---------- 공개 범위 (6.3) ----------
+    // ---------- 구독 채널 탭 (8.2) ----------
 
     // 상대가 허용한 보관함·최근 본 영상 탭만 더한다 (팔로워만이면 내가 팔로우 중일 때만)
-    private void loadVisibleTabs() {
-        privacyRepository.loadVisibleLists(myUid, profileUid, new PrivacyRepository.Callback<PrivacyRepository.VisibleLists>() {
-            @Override
-            public void onSuccess(PrivacyRepository.VisibleLists visible) {
-                if (binding == null) return;
-                List<String> tabs = new ArrayList<>();
-                tabs.add(ProfilePagerAdapter.TYPE_RATINGS);
-                if (visible.watchLater) tabs.add(ProfileListFragment.TYPE_WATCH_LATER);
-                if (visible.watchHistory) tabs.add(ProfileListFragment.TYPE_HISTORY);
-                pagerAdapter.setTabs(tabs);
+    // 팔로우를 바꾸면 구독 채널 탭을 다시 읽는다 (공개 범위가 "팔로워만"일 수 있음)
+    private void reloadSubscriptionsTab() {
+        for (Fragment child : getChildFragmentManager().getFragments()) {
+            if (child instanceof ProfileSubscriptionsFragment) {
+                ((ProfileSubscriptionsFragment) child).reload();
             }
-
-            @Override
-            public void onError(@NonNull Exception error) {
-                Log.w(TAG, "visible tabs failed", error);   // 평가 탭만 보인다
-            }
-        });
+        }
     }
 
     // ---------- 차단 (6.3) ----------
@@ -390,7 +385,7 @@ public class ProfileFragment extends Fragment {
                 if (binding == null) return;
                 following = !wasFollowing;
                 showFollowButton();
-                loadVisibleTabs();    // "팔로워만" 탭이 생기거나 사라질 수 있다
+                reloadSubscriptionsTab();   // 구독 채널이 "팔로워만"이면 보이거나 안 보이게 된다
                 binding.profileFollowButton.setEnabled(true);
                 loadFollowCounts(profileUid);
             }
@@ -610,6 +605,10 @@ public class ProfileFragment extends Fragment {
                 ((ProfileRatingsFragment) child).reload();
             } else if (child instanceof ProfileListFragment) {
                 ((ProfileListFragment) child).reload();
+            } else if (child instanceof ProfileSubscriptionsFragment) {
+                ((ProfileSubscriptionsFragment) child).reload();
+            } else if (child instanceof ProfileTasteFragment) {
+                ((ProfileTasteFragment) child).reload();
             }
         }
         loadRatingCount(profileUid, () -> {

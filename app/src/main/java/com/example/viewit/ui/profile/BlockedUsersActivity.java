@@ -121,7 +121,7 @@ public class BlockedUsersActivity extends AppCompatActivity {
             binding.blockedEmpty.getRoot().setVisibility(View.VISIBLE);
             binding.blockedList.setVisibility(View.GONE);
         }
-        else {
+        else {  
             binding.blockedEmpty.getRoot().setVisibility(View.GONE);
             binding.blockedList.setVisibility(View.VISIBLE);
         }

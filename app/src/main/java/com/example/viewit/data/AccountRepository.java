@@ -59,7 +59,7 @@ public class AccountRepository {
     private static final String[] USER_SUBCOLLECTIONS = {
         FirestorePaths.WATCH_LATER, FirestorePaths.WATCH_HISTORY, FirestorePaths.BLOCKED_USERS,
         FirestorePaths.RATING_READ_STATES, FirestorePaths.SETTINGS, FirestorePaths.INTEGRATIONS,
-        FirestorePaths.FCM_TOKENS
+        FirestorePaths.FCM_TOKENS, FirestorePaths.SUBSCRIPTIONS
     };
 
     private final FirebaseAuth auth = FirebaseAuth.getInstance();

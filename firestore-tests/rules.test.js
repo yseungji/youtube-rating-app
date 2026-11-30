@@ -107,7 +107,7 @@ const setPrivacy = (data) => env.withSecurityRulesDisabled(async (ctx) => {
 });
 
 test('privacy: 본인만 정해진 값으로 저장하고, 누구나 읽는다', async () => {
-  await assertSucceeds(alice().doc('users/alice/settings/privacy').set({ watchLaterVisibility: 'followers', updatedAt: 1 }));
+  await assertSucceeds(alice().doc('users/alice/settings/privacy').set({ subscriptionVisibility: 'followers', updatedAt: 1 }));
   await assertFails(alice().doc('users/alice/settings/privacy').set({ watchLaterVisibility: 'friends' }));
   await assertFails(alice().doc('users/alice/settings/privacy').set({ email: 'a@b.c' }));
   await assertFails(bob().doc('users/alice/settings/privacy').set({ watchLaterVisibility: 'public' }));
@@ -127,34 +127,43 @@ test('탈퇴 정리: 내 하위 문서·나를 팔로우한 문서·내 평가�
   await assertSucceeds(alice().doc('ratings/alice_v2').delete());
 });
 
-test('privacy: 설정이 없으면 전체 공개라 다른 사람도 보관함을 읽는다', async () => {
-  await assertSucceeds(bob().doc('users/alice/watchLater/v1').get());
-  await assertSucceeds(bob().collection('users/alice/watchLater').orderBy('createdAt', 'desc').limit(50).get());
-});
-
-test('privacy: 나만 보기면 본인만 읽는다', async () => {
-  await setPrivacy({ watchLaterVisibility: 'private' });
-  await assertFails(bob().doc('users/alice/watchLater/v1').get());
-  await assertSucceeds(alice().doc('users/alice/watchLater/v1').get());
-});
-
-test('privacy: 팔로워만이면 팔로우한 사람만 읽는다', async () => {
-  await setPrivacy({ watchLaterVisibility: 'followers' });
-  await assertSucceeds(bob().doc('users/alice/watchLater/v1').get());   // bob은 alice를 팔로우함
-  await assertFails(env.authenticatedContext('carol').firestore().doc('users/alice/watchLater/v1').get());
-});
-
-test('privacy: 최근 본 영상은 따로 정하고, 나를 차단한 사람 것은 못 본다', async () => {
+test('보관함·최근 본 영상: 공개 범위와 관계없이 본인만 읽는다', async () => {
   await env.withSecurityRulesDisabled(async (ctx) => {
     await ctx.firestore().doc('users/alice/watchHistory/v1').set({ lastWatchedAt: 1 });
   });
-  await setPrivacy({ watchLaterVisibility: 'public', watchHistoryVisibility: 'private' });
-  await assertSucceeds(bob().doc('users/alice/watchLater/v1').get());
+  await setPrivacy({ watchLaterVisibility: 'public', watchHistoryVisibility: 'public' });
+  await assertFails(bob().doc('users/alice/watchLater/v1').get());
   await assertFails(bob().doc('users/alice/watchHistory/v1').get());
+  await assertSucceeds(alice().doc('users/alice/watchLater/v1').get());
+  await assertSucceeds(alice().doc('users/alice/watchHistory/v1').get());
+});
+
+const setSubscription = () => env.withSecurityRulesDisabled(async (ctx) => {
+  await ctx.firestore().doc('users/alice/subscriptions/UC1').set({ title: '채널', order: 0 });
+});
+
+test('구독 채널: 본인만 올리고, 설정이 없으면 전체 공개라 다른 사람도 읽는다', async () => {
+  await assertSucceeds(alice().doc('users/alice/subscriptions/UC1').set({ title: '채널', order: 0 }));
+  await assertFails(bob().doc('users/alice/subscriptions/UC2').set({ title: '가짜', order: 0 }));
+  await assertSucceeds(bob().collection('users/alice/subscriptions').orderBy('order').limit(200).get());
+});
+
+test('구독 채널: 나만 보기면 본인만, 팔로워만이면 팔로우한 사람만 읽는다', async () => {
+  await setSubscription();
+  await setPrivacy({ subscriptionVisibility: 'private' });
+  await assertFails(bob().doc('users/alice/subscriptions/UC1').get());
+  await assertSucceeds(alice().doc('users/alice/subscriptions/UC1').get());
+  await setPrivacy({ subscriptionVisibility: 'followers' });
+  await assertSucceeds(bob().doc('users/alice/subscriptions/UC1').get());   // bob은 alice를 팔로우함
+  await assertFails(env.authenticatedContext('carol').firestore().doc('users/alice/subscriptions/UC1').get());
+});
+
+test('구독 채널: 나를 차단한 사람 것은 못 본다', async () => {
+  await setSubscription();
   await env.withSecurityRulesDisabled(async (ctx) => {
     await ctx.firestore().doc('users/alice/blockedUsers/bob').set({ createdAt: 1 });
   });
-  await assertFails(bob().doc('users/alice/watchLater/v1').get());
+  await assertFails(bob().doc('users/alice/subscriptions/UC1').get());
 });
 
 // ---------- usernames ----------

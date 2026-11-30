@@ -18,6 +18,7 @@ public final class FirestorePaths {
     public static final String BLOCKED_USERS = "blockedUsers";
     public static final String RATING_READ_STATES = "ratingReadStates";
     public static final String FCM_TOKENS = "fcmTokens";   // 푸시 알림 토큰 (문서 ID = 토큰)
+    public static final String SUBSCRIPTIONS = "subscriptions";   // 구독 채널 (문서 ID = 채널 ID, 8.2)
 
     // ratings/{ratingId} 아래 하위 컬렉션
     public static final String LIKES = "likes";

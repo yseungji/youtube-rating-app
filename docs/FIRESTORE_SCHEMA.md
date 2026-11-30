@@ -105,14 +105,14 @@ Firestore
 |       |-- publishedAt: Timestamp                   영상 게시 시각
 |       |-- fetchedAt: Timestamp                     영상 정보 수집 시각
 |       |-- publicRatingCount: Integer               공개 평가 수
-|       |-- ratingSum: Integer                       공개 별점 합계
+|       |-- ratingSum: Double                        공개 별점 합계 (0.1 단위 소수 포함)
 |       |-- ratingAverage: Double                    공개 별점 평균
 |       |-- ratingDistribution: Map<String, Integer>
-|       |   |-- s1: Integer                          1점 평가 수
-|       |   |-- s2: Integer                          2점 평가 수
-|       |   |-- s3: Integer                          3점 평가 수
-|       |   |-- s4: Integer                          4점 평가 수
-|       |   `-- s5: Integer                          5점 평가 수
+|       |   |-- s1: Integer                          0.5~1.9점 평가 수
+|       |   |-- s2: Integer                          2.0~2.9점 평가 수
+|       |   |-- s3: Integer                          3.0~3.9점 평가 수
+|       |   |-- s4: Integer                          4.0~4.9점 평가 수
+|       |   `-- s5: Integer                          5.0점 평가 수
 |       `-- statsUpdatedAt: Timestamp                집계 갱신 시각
 |
 |-- ratings [평가 원본]
@@ -120,7 +120,8 @@ Firestore
 |       |-- userId: String                           작성자 UID
 |       |-- videoId: String                          영상 ID
 |       |-- categoryId: String                       연결된 영상의 카테고리 ID
-|       |-- score: Integer                           1, 2, 3, 4, 5 중 하나
+|       |-- score: Double                            0.5~5.0 (0.1 단위, 세부 기준 3개 평균)
+|       |-- criteria: Map<String, Double>            선택. c1~c3 각 0.5~5.0 (0.5 단위)
 |       |-- comment: String                          선택 한줄평, 미입력 시 빈 문자열
 |       |-- visibility: String                       public 또는 private
 |       |-- likeCount: Integer                       평가 좋아요 수
@@ -353,7 +354,6 @@ YouTube의 좋아요 영상과 평가 좋아요는 서로 다른 기능입니다
 - `bookmarks/{ratingId}`: 평가 보관 제외, 영상의 `watchLater`로 통일
 - 여러 개의 사용자 리스트
 - 사용자별 기본 평가 공개 범위 설정
-- 0.5점 단위 별점과 분포
 
 ### 추가 합의가 필요한 항목
 

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- RatingPanelView 내부 화면 (Figma UI4/RatingPanel). 직접 include하지 말고
-     <com.example.viewit.ui.common.RatingPanelView />로 사용한다. -->
+<!-- RatingPanelView 내부 화면 (Figma UI4/RatingPanel):
+     카테고리별 세부 기준 3개(0.5점 단위) + 최종 평균 별점(0.1점 단위) + 한줄평 + 공개 범위 + 버튼.
+     직접 include하지 말고 <com.example.viewit.ui.common.RatingPanelView />로 사용한다. -->
 <merge xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     tools:orientation="vertical"
@@ -21,6 +22,7 @@
         android:textAppearance="@style/TextAppearance.Viewit.Caption"
         android:textSize="12sp" />
 
+    <!-- 세부 기준 1 -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -28,10 +30,125 @@
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
+        <TextView
+            android:id="@+id/rating_panel_criterion_1_label"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="@dimen/space_s"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="@string/criteria_fun"
+            android:textAppearance="@style/TextAppearance.Viewit.Label" />
+
         <com.example.viewit.ui.common.StarRatingInputView
-            android:id="@+id/rating_panel_stars"
+            android:id="@+id/rating_panel_criterion_1_stars"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/rating_panel_criterion_1_score"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/space_s"
+            android:gravity="end"
+            android:minWidth="28dp"
+            android:text="@string/rating_criteria_unset"
+            android:textAppearance="@style/TextAppearance.Viewit.Caption"
+            tools:text="4.5" />
+    </LinearLayout>
+
+    <!-- 세부 기준 2 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_xs"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/rating_panel_criterion_2_label"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="@dimen/space_s"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="@string/criteria_info"
+            android:textAppearance="@style/TextAppearance.Viewit.Label" />
+
+        <com.example.viewit.ui.common.StarRatingInputView
+            android:id="@+id/rating_panel_criterion_2_stars"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/rating_panel_criterion_2_score"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/space_s"
+            android:gravity="end"
+            android:minWidth="28dp"
+            android:text="@string/rating_criteria_unset"
+            android:textAppearance="@style/TextAppearance.Viewit.Caption"
+            tools:text="3.0" />
+    </LinearLayout>
+
+    <!-- 세부 기준 3 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_xs"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/rating_panel_criterion_3_label"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="@dimen/space_s"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="@string/criteria_quality"
+            android:textAppearance="@style/TextAppearance.Viewit.Label" />
+
+        <com.example.viewit.ui.common.StarRatingInputView
+            android:id="@+id/rating_panel_criterion_3_stars"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/rating_panel_criterion_3_score"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/space_s"
+            android:gravity="end"
+            android:minWidth="28dp"
+            android:text="@string/rating_criteria_unset"
+            android:textAppearance="@style/TextAppearance.Viewit.Caption"
+            tools:text="5.0" />
+    </LinearLayout>
+
+    <!-- 최종 평균 별점 (0.1점 단위) -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_m"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/rating_panel_final_score"
+            android:textAppearance="@style/TextAppearance.Viewit.Label" />
+
+        <com.example.viewit.ui.common.StarRatingView
+            android:id="@+id/rating_panel_final_stars"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/space_s" />
 
         <TextView
             android:id="@+id/rating_panel_score_label"
@@ -40,7 +157,7 @@
             android:layout_marginStart="@dimen/space_s"
             android:textAppearance="@style/TextAppearance.Viewit.Rating"
             android:textSize="12sp"
-            tools:text="4점 · 좋아요" />
+            tools:text="4.2점 · 좋아요" />
     </LinearLayout>
 
     <EditText

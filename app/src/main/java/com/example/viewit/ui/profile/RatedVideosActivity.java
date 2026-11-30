@@ -181,10 +181,11 @@ public class RatedVideosActivity extends AppCompatActivity {
                 ? video.getThumbnailUrl() : "https://i.ytimg.com/vi/" + r.getVideoId() + "/hqdefault.jpg";
             Date ratedAt = r.getCreatedAt() == null ? now : r.getCreatedAt().toDate();
             String when = TimeAgoFormat.format(this, ratedAt, now);
-            int score = (int) r.getScore();
+            double score = r.getScore();
+            String scoreText = RatingFormat.scoreNumber(score);
             String meta = isMine && Rating.VISIBILITY_PRIVATE.equals(r.getVisibility())
-                ? getString(R.string.rated_meta_private, RatingFormat.stars(score), score, when)
-                : getString(R.string.rated_meta, RatingFormat.stars(score), score, when);
+                ? getString(R.string.rated_meta_private, RatingFormat.stars(score), scoreText, when)
+                : getString(R.string.rated_meta, RatingFormat.stars(score), scoreText, when);
             list.add(new RatedVideoItem(r.getVideoId(), r.getCategoryId(), title, thumbnail, meta, score, ratedAt));
         }
         showItems(list);
@@ -205,7 +206,7 @@ public class RatedVideosActivity extends AppCompatActivity {
         List<RatedVideoItem> sorted = new ArrayList<>(items);
         if (binding.ratedSortGroup.getCheckedChipId() == R.id.rated_sort_score) {
             sorted.sort((a, b) -> {
-                int byScore = Long.compare(b.getScore(), a.getScore());
+                int byScore = Double.compare(b.getScore(), a.getScore());
                 return byScore != 0 ? byScore : b.getRatedAt().compareTo(a.getRatedAt());
             });
         }

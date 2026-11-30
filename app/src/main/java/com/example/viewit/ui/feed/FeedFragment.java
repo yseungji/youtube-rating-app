@@ -186,7 +186,7 @@ public class FeedFragment extends Fragment {
             logDebug("공유 바텀시트 열기: videoId=" + rating.getVideoId());
             ShareRatingBottomSheetFragment sheet = ShareRatingBottomSheetFragment.newInstance(
                     authorName,
-                    (int) rating.getScore(),
+                    rating.getScore(),
                     rating.getComment(),
                     videoTitle,
                     rating.getVideoId());

@@ -156,7 +156,7 @@ public class VideoDetailActivity extends AppCompatActivity {
                     Log.d(TAG, "공유 바텀시트 열기: videoId=" + shareVideoId);
                     ShareRatingBottomSheetFragment sheet = ShareRatingBottomSheetFragment.newInstance(
                             authorName,
-                            (int) rating.getScore(),
+                            rating.getScore(),
                             rating.getComment(),
                             resolveCurrentVideoTitle(),
                             shareVideoId);
@@ -238,6 +238,7 @@ public class VideoDetailActivity extends AppCompatActivity {
         }
         videoId = videoId.trim();
         headerBinding.videoId.setText(getString(R.string.video_detail_video_id, videoId));
+        headerBinding.ratingPanel.setCategoryId(categoryId);
         headerBinding.videoOpenYoutube.setOnClickListener(v -> YouTubeLinks.open(this, videoId));
         // 앱 안 플레이어(4.2): 재생 시작 시 앱 시청 기록(5.1)을 users/{uid}/watchHistory/{videoId}에 기록한다.
         final WatchHistoryRepository watchHistoryRepository = new WatchHistoryRepository();
@@ -308,6 +309,7 @@ public class VideoDetailActivity extends AppCompatActivity {
                 Rating rating = new Rating();
                 rating.setVideoId(videoId.trim());
                 rating.setCategoryId(categoryId.trim());
+                rating.setCriteria(headerBinding.ratingPanel.getCriteria());
                 rating.setScore(headerBinding.ratingPanel.getScore());
                 rating.setComment(headerBinding.ratingPanel.getComment());
                 rating.setVisibility(headerBinding.ratingPanel.getRatingVisibility());
@@ -397,19 +399,20 @@ public class VideoDetailActivity extends AppCompatActivity {
                                     showMyRatingLoadError();
                                     return;
                                 }
-                                headerBinding.ratingPanel.setScore((int) rating.getScore());
-                                headerBinding.ratingPanel.setComment(rating.getComment());
-                                headerBinding.ratingPanel.setRatingVisibility(rating.getVisibility());
-                                headerBinding.ratingPanel.setSaved(true);
-                                headerBinding.myRatingDeleteArea.setVisibility(View.VISIBLE);
-
                                 // 영상 정보 조회에 실패해도 저장된 평가의 카테고리를 사용할 수 있다.
                                 if ((categoryId == null || categoryId.trim().isEmpty())
                                         && rating.getCategoryId() != null) {
                                     categoryId = rating.getCategoryId().trim();
                                     headerBinding.videoCategory.setText(getString(
                                             R.string.video_detail_category_id, categoryId));
+                                    headerBinding.ratingPanel.setCategoryId(categoryId);
                                 }
+                                headerBinding.ratingPanel.setScoreAndCriteria(
+                                        rating.getScore(), rating.getCriteria());
+                                headerBinding.ratingPanel.setComment(rating.getComment());
+                                headerBinding.ratingPanel.setRatingVisibility(rating.getVisibility());
+                                headerBinding.ratingPanel.setSaved(true);
+                                headerBinding.myRatingDeleteArea.setVisibility(View.VISIBLE);
                             } else {
                                 // 평가 없음: 새로운 평가를 입력하는 상태로 만든다.
                                 headerBinding.ratingPanel.setScore(0);
@@ -1006,6 +1009,7 @@ public class VideoDetailActivity extends AppCompatActivity {
                 headerBinding.videoChannel.setText(video.getChannelTitle());
                 headerBinding.videoCategory.setText(getString(
                         R.string.video_detail_category_id, categoryId));
+                headerBinding.ratingPanel.setCategoryId(categoryId);
                 binding.videoPlayer.setThumbnailUrl(video.getThumbnailUrl());
             }
 
@@ -1082,7 +1086,7 @@ public class VideoDetailActivity extends AppCompatActivity {
             if (user != null) {
                 Bundle draft = new Bundle();
                 draft.putString("userId", user.getUid());
-                draft.putInt("score", headerBinding.ratingPanel.getScore());
+                draft.putDoubleArray("criteria", headerBinding.ratingPanel.getCriteriaValues());
                 draft.putString("comment", headerBinding.ratingPanel.getComment());
                 draft.putString("visibility", headerBinding.ratingPanel.getRatingVisibility());
                 outState.putBundle(STATE_RATING_DRAFT, draft);
@@ -1106,7 +1110,10 @@ public class VideoDetailActivity extends AppCompatActivity {
         }
         FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
         if (user != null && user.getUid().equals(restoredRatingDraft.getString("userId"))) {
-            headerBinding.ratingPanel.setScore(restoredRatingDraft.getInt("score", 0));
+            double[] criteria = restoredRatingDraft.getDoubleArray("criteria");
+            if (criteria != null && criteria.length == Rating.CRITERIA_KEYS.length) {
+                headerBinding.ratingPanel.setCriteriaValues(criteria[0], criteria[1], criteria[2]);
+            }
             headerBinding.ratingPanel.setComment(restoredRatingDraft.getString("comment", ""));
             headerBinding.ratingPanel.setRatingVisibility(
                     restoredRatingDraft.getString("visibility", Rating.VISIBILITY_PUBLIC));

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 카테고리별 세부 평가 기준 3개 (0.5점 단위 입력, 평균을 0.1점 단위로 최종 점수에 반영) -->
+<resources>
+    <string name="rating_panel_final_score">최종 별점</string>
+    <string name="rating_panel_criteria_incomplete">세 기준을 모두 평가해 주세요</string>
+    <string name="rating_criteria_unset">—</string>
+    <string name="rating_criteria_line">%1$s %2$s · %3$s %4$s · %5$s %6$s</string>
+
+    <!-- 세부 기준 이름 -->
+    <string name="criteria_fun">재미</string>
+    <string name="criteria_originality">독창성</string>
+    <string name="criteria_visuals">영상미</string>
+    <string name="criteria_story">스토리</string>
+    <string name="criteria_direction">연출</string>
+    <string name="criteria_melody">멜로디</string>
+    <string name="criteria_lyrics">가사</string>
+    <string name="criteria_performance">퍼포먼스</string>
+    <string name="criteria_cuteness">귀여움</string>
+    <string name="criteria_healing">힐링</string>
+    <string name="criteria_thrill">박진감</string>
+    <string name="criteria_commentary">해설</string>
+    <string name="criteria_highlights">하이라이트</string>
+    <string name="criteria_sights">볼거리</string>
+    <string name="criteria_info">정보</string>
+    <string name="criteria_empathy">공감</string>
+    <string name="criteria_sincerity">진정성</string>
+    <string name="criteria_laughter">웃음</string>
+    <string name="criteria_editing">편집</string>
+    <string name="criteria_cast">출연진</string>
+    <string name="criteria_practicality">실용성</string>
+    <string name="criteria_easy_to_follow">따라하기 쉬움</string>
+    <string name="criteria_clarity">이해도</string>
+    <string name="criteria_accuracy">정확성</string>
+    <string name="criteria_usefulness">유익함</string>
+    <string name="criteria_interest">흥미</string>
+    <string name="criteria_trust">리뷰 신뢰도</string>
+    <string name="criteria_fairness">공정성</string>
+    <string name="criteria_quality">완성도</string>
+</resources>

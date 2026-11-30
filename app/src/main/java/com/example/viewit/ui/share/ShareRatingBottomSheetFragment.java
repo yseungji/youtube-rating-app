@@ -49,7 +49,7 @@ public class ShareRatingBottomSheetFragment extends BottomSheetDialogFragment {
 
     private FragmentShareRatingBinding binding;
     private String authorName = "";
-    private int score;
+    private double score;
     private String comment = "";
     private String videoTitle = "";
     private String videoId = "";
@@ -57,7 +57,7 @@ public class ShareRatingBottomSheetFragment extends BottomSheetDialogFragment {
 
     //newInstance 함수 Fragment 클래스를 생성하면 자동으로 만들어진다.
     public static ShareRatingBottomSheetFragment newInstance(@Nullable String authorName,
-                                                             int score,
+                                                             double score,
                                                              @Nullable String comment,
                                                              @Nullable String videoTitle,
                                                              @Nullable String videoId) {
@@ -65,7 +65,7 @@ public class ShareRatingBottomSheetFragment extends BottomSheetDialogFragment {
         ShareRatingBottomSheetFragment fragment = new ShareRatingBottomSheetFragment();
         Bundle args = new Bundle();
         args.putString(ARG_AUTHOR_NAME, authorName != null ? authorName : "");
-        args.putInt(ARG_SCORE, score);
+        args.putDouble(ARG_SCORE, score);
         args.putString(ARG_COMMENT, comment != null ? comment : "");
         args.putString(ARG_VIDEO_TITLE, videoTitle != null ? videoTitle : "");
         args.putString(ARG_VIDEO_ID, videoId != null ? videoId : "");
@@ -120,7 +120,7 @@ public class ShareRatingBottomSheetFragment extends BottomSheetDialogFragment {
     public void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
         outState.putString(ARG_AUTHOR_NAME, authorName);
-        outState.putInt(ARG_SCORE, score);
+        outState.putDouble(ARG_SCORE, score);
         outState.putString(ARG_COMMENT, comment);
         outState.putString(ARG_VIDEO_TITLE, videoTitle);
         outState.putString(ARG_VIDEO_ID, videoId);
@@ -142,7 +142,7 @@ public class ShareRatingBottomSheetFragment extends BottomSheetDialogFragment {
             return;
         }
         authorName = bundle.getString(ARG_AUTHOR_NAME, "");
-        score = bundle.getInt(ARG_SCORE, 0);
+        score = bundle.getDouble(ARG_SCORE, 0.0);
         comment = bundle.getString(ARG_COMMENT, "");
         videoTitle = bundle.getString(ARG_VIDEO_TITLE, "");
         videoId = bundle.getString(ARG_VIDEO_ID, "");
@@ -154,7 +154,8 @@ public class ShareRatingBottomSheetFragment extends BottomSheetDialogFragment {
         }
         binding.sharePreviewAuthor.setText(buildAuthorHeading());
         binding.sharePreviewRating.setText(
-                RatingFormat.stars(score) + " " + getString(R.string.rating_score, score));
+                RatingFormat.stars(score) + " "
+                        + getString(R.string.rating_score, RatingFormat.scoreNumber(score)));
 
         String trimmedComment = comment == null ? "" : comment.trim();
         if (trimmedComment.isEmpty()) {
@@ -328,7 +329,7 @@ public class ShareRatingBottomSheetFragment extends BottomSheetDialogFragment {
         builder.append(buildAuthorHeading()).append("\n");
         builder.append(RatingFormat.stars(score))
                 .append(" ")
-                .append(getString(R.string.rating_score, score));
+                .append(getString(R.string.rating_score, RatingFormat.scoreNumber(score)));
         String trimmedComment = comment == null ? "" : comment.trim();
         if (!trimmedComment.isEmpty()) {
             builder.append("\n").append(getString(R.string.share_quote_format, trimmedComment));

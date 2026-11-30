@@ -227,18 +227,22 @@ test('blockedUsers: 나를 차단한 사람은 팔로우할 수 없다', async (
 
 // ---------- ratings ----------
 
-test('ratings: 본인 평가를 만든다 (별점 1~5 정수, 공개 범위 2가지)', async () => {
+test('ratings: 본인 평가를 만든다 (별점 0.5~5.0 0.1단위, 세부 기준 0.5단위, 공개 범위 2가지)', async () => {
   await assertSucceeds(bob().doc('ratings/bob_v1').set({
-    userId: 'bob', videoId: 'v1', categoryId: '10', score: 5, comment: '',
-    visibility: 'public', likeCount: 0, commentCount: 0,
+    userId: 'bob', videoId: 'v1', categoryId: '10', score: 4.2,
+    criteria: { c1: 4.5, c2: 3.0, c3: 5.0 },
+    comment: '', visibility: 'public', likeCount: 0, commentCount: 0,
   }));
 });
 
-test('ratings: 별점 범위 밖·남 이름·ID 불일치·숫자 미리 채우기는 막는다', async () => {
+test('ratings: 별점 범위 밖·세부 기준 오류·남 이름·ID 불일치·숫자 미리 채우기는 막는다', async () => {
   const base = { userId: 'bob', videoId: 'v1', categoryId: '10', comment: '', visibility: 'public', likeCount: 0, commentCount: 0 };
   await assertFails(bob().doc('ratings/bob_v1').set({ ...base, score: 6 }));
   await assertFails(bob().doc('ratings/bob_v1').set({ ...base, score: 0 }));
-  await assertFails(bob().doc('ratings/bob_v1').set({ ...base, score: 3.5 }));
+  await assertFails(bob().doc('ratings/bob_v1').set({ ...base, score: 0.4 }));
+  await assertFails(bob().doc('ratings/bob_v1').set({ ...base, score: 3.67 }));
+  await assertFails(bob().doc('ratings/bob_v1').set({ ...base, score: 4.0, criteria: { c1: 4.2, c2: 4.0, c3: 4.0 } }));
+  await assertFails(bob().doc('ratings/bob_v1').set({ ...base, score: 4.0, criteria: { c1: 4.0, c2: 4.0 } }));
   await assertFails(bob().doc('ratings/bob_v1').set({ ...base, score: 3, visibility: 'friends' }));
   await assertFails(bob().doc('ratings/alice_v3').set({ ...base, score: 3, userId: 'alice', videoId: 'v3' }));
   await assertFails(bob().doc('ratings/bob_v9').set({ ...base, score: 3 }));
@@ -264,8 +268,11 @@ test('ratings: 다른 사람 평가는 공개 조건을 넣어 조회해야 한�
   await assertSucceeds(bob().collection('ratings').where('videoId', '==', 'v1').where('visibility', '==', 'public').get());
 });
 
-test('ratings: 작성자는 별점·한줄평·공개 범위를 고친다', async () => {
-  await assertSucceeds(alice().doc('ratings/alice_v1').update({ score: 5, comment: '최고', visibility: 'private', updatedAt: 1 }));
+test('ratings: 작성자는 별점·세부 기준·한줄평·공개 범위를 고친다', async () => {
+  await assertSucceeds(alice().doc('ratings/alice_v1').update({
+    score: 4.7, criteria: { c1: 5.0, c2: 4.5, c3: 4.5 },
+    comment: '최고', visibility: 'private', updatedAt: 1,
+  }));
 });
 
 test('ratings: 남의 평가 내용은 못 고친다', async () => {

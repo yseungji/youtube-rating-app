@@ -179,9 +179,10 @@ public class MyActivityRepository {
                 ? video.getThumbnailUrl() : "https://i.ytimg.com/vi/" + rating.getVideoId() + "/hqdefault.jpg";
             Date at = entry.getValue() == null ? now : entry.getValue().toDate();
             String when = TimeAgoFormat.format(context, at, now);
-            int score = (int) rating.getScore();
+            double score = rating.getScore();
             String meta = comments == null
-                ? context.getString(R.string.my_activity_liked_meta, RatingFormat.stars(score), score, when)
+                ? context.getString(R.string.my_activity_liked_meta,
+                        RatingFormat.stars(score), RatingFormat.scoreNumber(score), when)
                 : context.getString(R.string.my_activity_comment_meta, comments.get(key), when);
             items.add(new RatedVideoItem(rating.getVideoId(), rating.getCategoryId(), title, thumbnail, meta, score, at));
         }

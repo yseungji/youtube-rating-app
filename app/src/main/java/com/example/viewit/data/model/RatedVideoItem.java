@@ -9,12 +9,12 @@ public class RatedVideoItem {
     private final String categoryId;
     private final String title;          // 영상 제목 (영상 정보를 못 받으면 안내 문구)
     private final String thumbnailUrl;
-    private final String meta;           // "★★★★☆ 4점 · 3일 전" 같은 한 줄
-    private final long score;
+    private final String meta;           // "★★★★☆ 4.2점 · 3일 전" 같은 한 줄
+    private final double score;
     private final Date ratedAt;          // 평가한 시각 (최신순 정렬)
 
     public RatedVideoItem(String videoId, String categoryId, String title, String thumbnailUrl,
-                          String meta, long score, Date ratedAt) {
+                          String meta, double score, Date ratedAt) {
         this.videoId = videoId;
         this.categoryId = categoryId;
         this.title = title;
@@ -44,7 +44,7 @@ public class RatedVideoItem {
         return meta;
     }
 
-    public long getScore() {
+    public double getScore() {
         return score;
     }
 

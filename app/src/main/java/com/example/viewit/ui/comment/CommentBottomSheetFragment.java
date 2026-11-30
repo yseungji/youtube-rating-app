@@ -78,7 +78,7 @@ public class CommentBottomSheetFragment extends BottomSheetDialogFragment {
     private String ratingId;
     private String initialAuthorName;
     private String initialAuthorMeta;
-    private long initialReviewScore;
+    private double initialReviewScore;
     private String initialReviewComment;
 
     private CommentAdapter adapter;
@@ -126,14 +126,14 @@ public class CommentBottomSheetFragment extends BottomSheetDialogFragment {
     public static CommentBottomSheetFragment newInstance(@NonNull String ratingId,
                                                          @Nullable String authorName,
                                                          @Nullable String authorMeta,
-                                                         long score,
+                                                         double score,
                                                          @Nullable String comment) {
         CommentBottomSheetFragment fragment = new CommentBottomSheetFragment();
         Bundle args = new Bundle();
         args.putString(ARG_RATING_ID, ratingId);
         args.putString(ARG_AUTHOR_NAME, authorName);
         args.putString(ARG_AUTHOR_META, authorMeta);
-        args.putLong(ARG_REVIEW_SCORE, score);
+        args.putDouble(ARG_REVIEW_SCORE, score);
         args.putString(ARG_REVIEW_COMMENT, comment);
         fragment.setArguments(args);
         return fragment;
@@ -146,7 +146,7 @@ public class CommentBottomSheetFragment extends BottomSheetDialogFragment {
             ratingId = getArguments().getString(ARG_RATING_ID);
             initialAuthorName = getArguments().getString(ARG_AUTHOR_NAME);
             initialAuthorMeta = getArguments().getString(ARG_AUTHOR_META);
-            initialReviewScore = getArguments().getLong(ARG_REVIEW_SCORE, 0L);
+            initialReviewScore = getArguments().getDouble(ARG_REVIEW_SCORE, 0.0);
             initialReviewComment = getArguments().getString(ARG_REVIEW_COMMENT);
         }
         if (savedInstanceState != null) {
@@ -499,7 +499,7 @@ public class CommentBottomSheetFragment extends BottomSheetDialogFragment {
                         final String timeText = rating.getCreatedAt() == null
                                 ? context.getString(R.string.comments_unknown_time)
                                 : TimeAgoFormat.format(context, rating.getCreatedAt().toDate(), new Date());
-                        final long score = rating.getScore();
+                        final double score = rating.getScore();
                         final String reviewComment = rating.getComment();
                         final String authorUid = rating.getUserId();
                         headerAdapter.setAuthorUid(authorUid);
@@ -545,7 +545,7 @@ public class CommentBottomSheetFragment extends BottomSheetDialogFragment {
 
     private void bindOriginalReview(@NonNull String authorName,
                                     @Nullable String authorMeta,
-                                    long score,
+                                    double score,
                                     @Nullable String comment) {
         Context context = getContext();
         if (binding == null || context == null) {
@@ -559,7 +559,8 @@ public class CommentBottomSheetFragment extends BottomSheetDialogFragment {
                 safeName,
                 safeName.substring(0, safeName.offsetByCodePoints(0, 1)),
                 authorMeta,
-                context.getString(R.string.video_detail_review_score, RatingFormat.stars(score), score),
+                context.getString(R.string.video_detail_review_score,
+                        RatingFormat.stars(score), RatingFormat.scoreNumber(score)),
                 trimmedComment.isEmpty()
                         ? context.getString(R.string.comments_original_review_no_comment)
                         : trimmedComment);

@@ -30,7 +30,6 @@ import com.google.firebase.firestore.Source;
 import com.google.firebase.firestore.Transaction;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -57,12 +56,12 @@ public class RatingRepository {
         return db.collection(FirestorePaths.RATINGS)
                 .whereEqualTo("videoId", videoId.trim())
                 .whereEqualTo("visibility", Rating.VISIBILITY_PUBLIC)
-                // 테스트 문서의 4.5점이나 필드 누락은 서비스용 평가에서 제외한다.
-                .whereIn("score", Arrays.asList(1, 2, 3, 4, 5));
+                .whereGreaterThanOrEqualTo("score", Rating.MIN_SCORE)
+                .whereLessThanOrEqualTo("score", Rating.MAX_SCORE);
     }
 
     /**
-     * Firestore가 계산한 평균·개수와 점수별 개수를 읽는다. 서버 함수 배포는 필요 없다.
+     * Firestore가 계산한 평균·개수와 점수 구간별 개수를 읽는다. 서버 함수 배포는 필요 없다.
      * 실시간 구독이 아니므로 화면 진입/저장·수정·삭제 성공 시 다시 호출한다.
      * 이 조회 메서드 자체는 videos 문서를 수정하지 않으며, Video는 통계 전달용으로 사용한다.
      */
@@ -75,22 +74,34 @@ public class RatingRepository {
                 .addOnFailureListener(onFailure);
     }
 
-    // 서버 집계 쿼리로 해당 영상의 공개 평가 개수·합계·평균·분포를 계산한다.
+    // 서버 집계 쿼리로 해당 영상의 공개 평가 개수·합계·평균·구간 분포(s1~s5)를 계산한다.
     private Task<Video> queryPublicVideoStatistics(@NonNull String videoId) {
         final String trimmedVideoId = videoId.trim();
-        final Query query;
+        final Query validQuery;
         try {
-            query = publicVideoRatingsQuery(trimmedVideoId);
+            validQuery = publicVideoRatingsQuery(trimmedVideoId);
         } catch (IllegalArgumentException error) {
             return Tasks.forException(error);
         }
+        Query base = db.collection(FirestorePaths.RATINGS)
+                .whereEqualTo("videoId", trimmedVideoId)
+                .whereEqualTo("visibility", Rating.VISIBILITY_PUBLIC);
+
         List<Task<AggregateQuerySnapshot>> requests = new ArrayList<>();
-        requests.add(query.aggregate(AggregateField.count(),
+        requests.add(validQuery.aggregate(AggregateField.count(),
                         AggregateField.sum("score"), AggregateField.average("score"))
                 .get(AggregateSource.SERVER));
-        for (int score = Rating.MIN_SCORE; score <= Rating.MAX_SCORE; score++) {
-            requests.add(query.whereEqualTo("score", score).count().get(AggregateSource.SERVER));
-        }
+        // 점대 구간: s1(0.5~1.9), s2(2.0~2.9), s3(3.0~3.9), s4(4.0~4.9), s5(5.0)
+        requests.add(base.whereGreaterThanOrEqualTo("score", Rating.MIN_SCORE)
+                .whereLessThan("score", 2.0).count().get(AggregateSource.SERVER));
+        requests.add(base.whereGreaterThanOrEqualTo("score", 2.0)
+                .whereLessThan("score", 3.0).count().get(AggregateSource.SERVER));
+        requests.add(base.whereGreaterThanOrEqualTo("score", 3.0)
+                .whereLessThan("score", 4.0).count().get(AggregateSource.SERVER));
+        requests.add(base.whereGreaterThanOrEqualTo("score", 4.0)
+                .whereLessThan("score", 5.0).count().get(AggregateSource.SERVER));
+        requests.add(base.whereGreaterThanOrEqualTo("score", 5.0)
+                .whereLessThanOrEqualTo("score", Rating.MAX_SCORE).count().get(AggregateSource.SERVER));
 
         // 요청들은 순서대로 기다리지 않고 함께 보낸다.
         // whenAllSuccess는 모두 성공했을 때만 결과 목록을 전달하는 Firebase Task 기능이다.
@@ -106,23 +117,20 @@ public class RatingRepository {
                         Number average = (Number) summary.get(AggregateField.average("score"));
                         Map<String, Long> distribution = new HashMap<>();
                         long bucketCount = 0;
-                        long bucketSum = 0;
-                        for (int score = Rating.MIN_SCORE; score <= Rating.MAX_SCORE; score++) {
-                            long number = ((AggregateQuerySnapshot) results.get(score)).getCount();
-                            distribution.put(Video.distributionKey(score), number);
+                        for (int bucket = Rating.MIN_BUCKET; bucket <= Rating.MAX_SCORE; bucket++) {
+                            long number = ((AggregateQuerySnapshot) results.get(bucket)).getCount();
+                            distribution.put(Video.distributionKey(bucket), number);
                             bucketCount += number;
-                            bucketSum += score * number;
                         }
                         // 여섯 쿼리는 같은 시점의 원자적 조회가 아니다.
-                        // 조회 도중 평가가 바뀌어 요약과 분포가 다르면 새로고침하도록 실패를 전달한다.
-                        if (count != bucketCount || (sum != null && sum.doubleValue() != bucketSum)
-                                || (count > 0 && (average == null || sum == null))) {
+                        // 조회 도중 평가가 바뀌어 요약과 분포 개수가 다르면 새로고침하도록 실패를 전달한다.
+                        if (count != bucketCount || (count > 0 && (average == null || sum == null))) {
                             throw new IllegalStateException("평가가 변경되었습니다. 다시 조회해 주세요.");
                         }
                         Video statistics = new Video();
                         statistics.setVideoId(trimmedVideoId);
                         statistics.setPublicRatingCount(count);
-                        statistics.setRatingSum(bucketSum);
+                        statistics.setRatingSum(count == 0 ? 0.0 : Rating.roundToTenth(sum.doubleValue()));
                         // 평가 0개이면 average가 null이다. 통계 View는 count 0일 때 '—'를 표시한다.
                         statistics.setRatingAverage(count == 0 ? 0.0 : average.doubleValue());
                         statistics.setRatingDistribution(distribution);
@@ -225,16 +233,16 @@ public class RatingRepository {
                 DocumentSnapshot existingRating = transaction.get(ratingRef);
                 DocumentSnapshot existingVideo = transaction.get(videoRef);
 
-                int oldPublicScore = extractPublicScore(existingRating);
+                double oldPublicScore = extractPublicScore(existingRating);
                 if (existingRating.exists()) {
                     transaction.delete(ratingRef);
                 }
-                if (oldPublicScore == 0) {
+                if (oldPublicScore <= 0.0) {
                     // 비공개 평가였거나 이미 없는 문서면 공개 집계는 변하지 않는다.
                     return Boolean.FALSE;
                 }
 
-                Map<String, Object> updatedStats = buildDeltaVideoStats(existingVideo, oldPublicScore, 0);
+                Map<String, Object> updatedStats = buildDeltaVideoStats(existingVideo, oldPublicScore, 0.0);
                 if (updatedStats != null) {
                     transaction.set(videoRef, updatedStats, SetOptions.merge());
                     return Boolean.FALSE;
@@ -268,10 +276,32 @@ public class RatingRepository {
         if (user == null) { //로그인 안되어 있을 때
             return Tasks.forException(new IllegalStateException("로그인이 필요합니다."));
         }
+        Map<String, Double> inputCriteria = rating.getCriteria();
+        double finalScore;
+        Map<String, Double> copiedCriteria = null;
+        if (inputCriteria != null) {
+            if (!Rating.isValidCriteria(inputCriteria)) {
+                return Tasks.forException(new IllegalArgumentException("세부 평가 기준 3개를 모두 확인하세요."));
+            }
+            Double c1 = inputCriteria.get(Rating.CRITERION_1);
+            Double c2 = inputCriteria.get(Rating.CRITERION_2);
+            Double c3 = inputCriteria.get(Rating.CRITERION_3);
+            if (c1 == null || c2 == null || c3 == null) {
+                return Tasks.forException(new IllegalArgumentException("세부 평가 기준 3개를 모두 확인하세요."));
+            }
+            finalScore = Rating.averageCriteria(c1, c2, c3);
+            copiedCriteria = new HashMap<>();
+            copiedCriteria.put(Rating.CRITERION_1, c1);
+            copiedCriteria.put(Rating.CRITERION_2, c2);
+            copiedCriteria.put(Rating.CRITERION_3, c3);
+        } else {
+            finalScore = Rating.roundToTenth(rating.getScore());
+        }
+
         if (rating.getVideoId() == null || rating.getVideoId().trim().isEmpty()
                 || rating.getVideoId().contains("/")
                 || rating.getCategoryId() == null || rating.getCategoryId().trim().isEmpty()
-                || !Rating.isValidScore(rating.getScore())
+                || !Rating.isValidScore(finalScore)
                 || !(Rating.VISIBILITY_PUBLIC.equals(rating.getVisibility())
                 || Rating.VISIBILITY_PRIVATE.equals(rating.getVisibility()))) {
             return Tasks.forException(new IllegalArgumentException("영상·카테고리·별점·공개 범위를 확인하세요."));
@@ -281,7 +311,8 @@ public class RatingRepository {
         value.setUserId(user.getUid());
         value.setVideoId(rating.getVideoId().trim());
         value.setCategoryId(rating.getCategoryId().trim());
-        value.setScore(rating.getScore());
+        value.setScore(finalScore);
+        value.setCriteria(copiedCriteria);
         value.setComment(rating.getComment() == null ? "" : rating.getComment().trim());
         value.setVisibility(rating.getVisibility());
 
@@ -300,13 +331,16 @@ public class RatingRepository {
                 DocumentSnapshot existingRating = transaction.get(ratingRef);
                 DocumentSnapshot existingVideo = transaction.get(videoRef);
 
-                int oldPublicScore = extractPublicScore(existingRating);
-                int newPublicScore = Rating.VISIBILITY_PUBLIC.equals(value.getVisibility())
-                        ? (int) value.getScore() : 0;
+                double oldPublicScore = extractPublicScore(existingRating);
+                double newPublicScore = Rating.VISIBILITY_PUBLIC.equals(value.getVisibility())
+                        ? value.getScore() : 0.0;
 
                 if (existingRating.exists()) { //평점 수정될 때 로직.
                     Map<String, Object> changes = new HashMap<>();
                     changes.put("score", value.getScore());
+                    if (value.getCriteria() != null) {
+                        changes.put("criteria", value.getCriteria());
+                    }
                     changes.put("comment", value.getComment());
                     changes.put("visibility", value.getVisibility());
                     changes.put("categoryId", value.getCategoryId());
@@ -319,10 +353,10 @@ public class RatingRepository {
 
                 boolean videoStatsInitialized = existingVideo.exists()
                         && existingVideo.getTimestamp("statsUpdatedAt") != null;
-                if (oldPublicScore == newPublicScore) {
+                if (Math.abs(oldPublicScore - newPublicScore) < 1e-6) {
                     // 별점과 공개 여부가 그대로면 이미 초기화된 영상은 집계를 다시 쓸 필요가 없다.
                     // 단, 예전 평가가 있는데 아직 videos 집계가 한 번도 저장되지 않았다면 보정한다.
-                    return !videoStatsInitialized && newPublicScore > 0;
+                    return !videoStatsInitialized && newPublicScore > 0.0;
                 }
 
                 Map<String, Object> updatedStats = buildDeltaVideoStats(
@@ -353,81 +387,86 @@ public class RatingRepository {
         });
     }
 
-    // 기존 평가 문서가 유효한 공개 평가(1~5점 정수)이면 그 점수를, 아니면 0을 반환한다.
-    private static int extractPublicScore(@NonNull DocumentSnapshot snapshot) {
+    // 기존 평가 문서가 유효한 공개 평가(0.5~5.0, 0.1 단위)이면 그 점수를, 아니면 0.0을 반환한다.
+    private static double extractPublicScore(@NonNull DocumentSnapshot snapshot) {
         if (!snapshot.exists()) {
-            return 0;
+            return 0.0;
         }
         if (!Rating.VISIBILITY_PUBLIC.equals(snapshot.getString("visibility"))) {
-            return 0;
+            return 0.0;
         }
-        Long score = readExactLong(snapshot.get("score"));
+        Double score = readDouble(snapshot.get("score"));
         if (score == null || !Rating.isValidScore(score)) {
-            return 0;
+            return 0.0;
         }
-        return score.intValue();
+        return Rating.roundToTenth(score);
     }
 
     // 기존 videos 문서의 집계값에 이번 변화(oldPublicScore -> newPublicScore)를 더해 새 집계 맵을 만든다.
-    // 아직 집계가 한 번도 저장되지 않았거나 기존 분포 합계가 맞지 않으면 null을 반환해 보정으로 넘긴다.
+    // 아직 집계가 한 번도 저장되지 않았거나 기존 분포 개수가 맞지 않으면 null을 반환해 보정으로 넘긴다.
     @Nullable
     private static Map<String, Object> buildDeltaVideoStats(
             @NonNull DocumentSnapshot existingVideo,
-            int oldPublicScore,
-            int newPublicScore) {
+            double oldPublicScore,
+            double newPublicScore) {
         if (!existingVideo.exists() || existingVideo.getTimestamp("statsUpdatedAt") == null) {
             return null;
         }
         Long storedCount = readExactLong(existingVideo.get("publicRatingCount"));
-        Long storedSum = readExactLong(existingVideo.get("ratingSum"));
+        Double storedSum = readDouble(existingVideo.get("ratingSum"));
         Object rawDistribution = existingVideo.get("ratingDistribution");
-        if (storedCount == null || storedSum == null || !(rawDistribution instanceof Map)) {
+        if (storedCount == null || storedSum == null || storedSum < 0.0 || !(rawDistribution instanceof Map)) {
             return null;
         }
 
         Map<?, ?> distributionMap = (Map<?, ?>) rawDistribution;
         long[] counts = new long[Rating.MAX_SCORE + 1];
         long checkCount = 0;
-        long checkSum = 0;
-        for (int score = Rating.MIN_SCORE; score <= Rating.MAX_SCORE; score++) {
-            Long value = readExactLong(distributionMap.get(Video.distributionKey(score)));
+        for (int bucket = Rating.MIN_BUCKET; bucket <= Rating.MAX_SCORE; bucket++) {
+            Long value = readExactLong(distributionMap.get(Video.distributionKey(bucket)));
             if (value == null || value < 0) {
                 return null;
             }
-            counts[score] = value;
+            counts[bucket] = value;
             checkCount += value;
-            checkSum += score * value;
         }
-        if (checkCount != storedCount || checkSum != storedSum) {
+        if (checkCount != storedCount) {
             return null;
         }
 
+        double newSum = storedSum;
         if (Rating.isValidScore(oldPublicScore)) {
-            counts[oldPublicScore]--;
-            if (counts[oldPublicScore] < 0) {
+            int oldBucket = Rating.distributionBucket(oldPublicScore);
+            counts[oldBucket]--;
+            if (counts[oldBucket] < 0) {
                 return null;
             }
+            newSum -= oldPublicScore;
         }
         if (Rating.isValidScore(newPublicScore)) {
-            counts[newPublicScore]++;
+            int newBucket = Rating.distributionBucket(newPublicScore);
+            counts[newBucket]++;
+            newSum += newPublicScore;
         }
 
         Map<String, Long> updatedDistribution = new HashMap<>();
         long newCount = 0;
-        long newSum = 0;
-        for (int score = Rating.MIN_SCORE; score <= Rating.MAX_SCORE; score++) {
-            updatedDistribution.put(Video.distributionKey(score), counts[score]);
-            newCount += counts[score];
-            newSum += score * counts[score];
+        for (int bucket = Rating.MIN_BUCKET; bucket <= Rating.MAX_SCORE; bucket++) {
+            updatedDistribution.put(Video.distributionKey(bucket), counts[bucket]);
+            newCount += counts[bucket];
         }
-        double newAverage = newCount == 0 ? 0.0 : (double) newSum / newCount;
+        newSum = newCount == 0 ? 0.0 : Rating.roundToTenth(newSum);
+        if (newSum < 0.0) {
+            return null;
+        }
+        double newAverage = newCount == 0 ? 0.0 : newSum / newCount;
         return buildVideoStatsMap(newCount, newSum, newAverage, updatedDistribution);
     }
 
     @NonNull
     private static Map<String, Object> buildVideoStatsMap(
             long publicRatingCount,
-            long ratingSum,
+            double ratingSum,
             double ratingAverage,
             @NonNull Map<String, Long> ratingDistribution) {
         Map<String, Object> fields = new HashMap<>();
@@ -446,6 +485,14 @@ public class RatingRepository {
         }
         if (raw instanceof Integer) {
             return ((Integer) raw).longValue();
+        }
+        return null;
+    }
+
+    @Nullable
+    private static Double readDouble(@Nullable Object raw) {
+        if (raw instanceof Number) {
+            return ((Number) raw).doubleValue();
         }
         return null;
     }

@@ -25,12 +25,12 @@ public class DataModelMappingTest {
         rating.setUserId("uid1");
         rating.setVideoId("abc_DEF-123");
         rating.setCategoryId("26");
-        rating.setScore(4);
+        rating.setScore(4.2);
 
         Map<String, Object> map = toFirestoreMap(rating);
 
         assertFalse("문서 ID는 필드로 저장하지 않음", map.containsKey("id"));
-        assertEquals(4L, map.get("score"));
+        assertEquals(4.2, map.get("score"));
         assertEquals("public", map.get("visibility"));
         assertEquals("", map.get("comment"));
         assertTrue(map.keySet().containsAll(java.util.Arrays.asList(
@@ -41,9 +41,16 @@ public class DataModelMappingTest {
     @Test
     public void rating_scoreRange() {
         assertFalse(Rating.isValidScore(0));
-        assertTrue(Rating.isValidScore(1));
-        assertTrue(Rating.isValidScore(5));
-        assertFalse(Rating.isValidScore(6));
+        assertFalse(Rating.isValidScore(0.4));
+        assertTrue(Rating.isValidScore(0.5));
+        assertTrue(Rating.isValidScore(4.2));
+        assertTrue(Rating.isValidScore(5.0));
+        assertFalse(Rating.isValidScore(5.1));
+        assertFalse(Rating.isValidScore(3.67));
+        assertTrue(Rating.isValidCriterionScore(0.5));
+        assertTrue(Rating.isValidCriterionScore(4.5));
+        assertFalse(Rating.isValidCriterionScore(4.2));
+        assertEquals(4.2, Rating.averageCriteria(4.5, 3.0, 5.0), 1e-6);
     }
 
     @Test

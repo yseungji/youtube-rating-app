@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- 카테고리 화면 칩 배경: 선택하면 주황, 아니면 연한 회색 -->
-<selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:color="@color/brand_orange" android:state_checked="true" />
-    <item android:color="@color/action_soft" />
-</selector>

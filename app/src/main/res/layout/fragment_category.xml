@@ -101,7 +101,7 @@
 
                         <com.google.android.material.chip.Chip
                             android:id="@+id/chip_category_all"
-                            style="@style/Widget.Viewit.Chip.Category"
+                            style="@style/Widget.Viewit.Chip"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/category_all" />
@@ -109,14 +109,14 @@
                         <!-- 구독 채널: tag 없음. 고르면 구독 채널 새 영상(YouTube 연동 필요), 정렬 칩은 숨긴다 -->
                         <com.google.android.material.chip.Chip
                             android:id="@+id/chip_category_subscribed"
-                            style="@style/Widget.Viewit.Chip.Category"
+                            style="@style/Widget.Viewit.Chip"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/category_subscribed" />
 
                         <com.google.android.material.chip.Chip
                             android:id="@+id/chip_category_music"
-                            style="@style/Widget.Viewit.Chip.Category"
+                            style="@style/Widget.Viewit.Chip"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:tag="10"
@@ -124,7 +124,7 @@
 
                         <com.google.android.material.chip.Chip
                             android:id="@+id/chip_category_game"
-                            style="@style/Widget.Viewit.Chip.Category"
+                            style="@style/Widget.Viewit.Chip"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:tag="20"
@@ -132,7 +132,7 @@
 
                         <com.google.android.material.chip.Chip
                             android:id="@+id/chip_category_entertainment"
-                            style="@style/Widget.Viewit.Chip.Category"
+                            style="@style/Widget.Viewit.Chip"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:tag="24"
@@ -140,7 +140,7 @@
 
                         <com.google.android.material.chip.Chip
                             android:id="@+id/chip_category_comedy"
-                            style="@style/Widget.Viewit.Chip.Category"
+                            style="@style/Widget.Viewit.Chip"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:tag="23"
@@ -148,7 +148,7 @@
 
                         <com.google.android.material.chip.Chip
                             android:id="@+id/chip_category_sports"
-                            style="@style/Widget.Viewit.Chip.Category"
+                            style="@style/Widget.Viewit.Chip"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:tag="17"
@@ -156,7 +156,7 @@
 
                         <com.google.android.material.chip.Chip
                             android:id="@+id/chip_category_film"
-                            style="@style/Widget.Viewit.Chip.Category"
+                            style="@style/Widget.Viewit.Chip"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:tag="1"
@@ -164,7 +164,7 @@
 
                         <com.google.android.material.chip.Chip
                             android:id="@+id/chip_category_howto"
-                            style="@style/Widget.Viewit.Chip.Category"
+                            style="@style/Widget.Viewit.Chip"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:tag="26"
@@ -172,7 +172,7 @@
 
                         <com.google.android.material.chip.Chip
                             android:id="@+id/chip_category_science"
-                            style="@style/Widget.Viewit.Chip.Category"
+                            style="@style/Widget.Viewit.Chip"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:tag="28"
@@ -180,7 +180,7 @@
 
                         <com.google.android.material.chip.Chip
                             android:id="@+id/chip_category_news"
-                            style="@style/Widget.Viewit.Chip.Category"
+                            style="@style/Widget.Viewit.Chip"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:tag="25"
@@ -188,7 +188,7 @@
 
                         <com.google.android.material.chip.Chip
                             android:id="@+id/chip_category_pets"
-                            style="@style/Widget.Viewit.Chip.Category"
+                            style="@style/Widget.Viewit.Chip"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:tag="15"
@@ -196,7 +196,7 @@
 
                         <com.google.android.material.chip.Chip
                             android:id="@+id/chip_category_autos"
-                            style="@style/Widget.Viewit.Chip.Category"
+                            style="@style/Widget.Viewit.Chip"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:tag="2"
@@ -219,21 +219,21 @@
                     <!-- 추천: 내 선호 태그·자주 평가하는 카테고리로 고른 카테고리의 인기 영상을 줄 세움 (기본) -->
                     <com.google.android.material.chip.Chip
                         android:id="@+id/chip_sort_recommended"
-                        style="@style/Widget.Viewit.Chip.Category"
+                        style="@style/Widget.Viewit.Chip"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/category_recommended" />
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/chip_sort_popular"
-                        style="@style/Widget.Viewit.Chip.Category"
+                        style="@style/Widget.Viewit.Chip"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/category_sort_popular" />
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/chip_sort_rating"
-                        style="@style/Widget.Viewit.Chip.Category"
+                        style="@style/Widget.Viewit.Chip"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/category_sort_rating" />
@@ -244,6 +244,7 @@
                     android:id="@+id/category_format_group"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_s"
                     android:layout_marginBottom="@dimen/space_m"
                     android:paddingHorizontal="@dimen/screen_padding"
                     app:checkedChip="@id/chip_format_long"
@@ -253,14 +254,14 @@
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/chip_format_long"
-                        style="@style/Widget.Viewit.Chip.Category"
+                        style="@style/Widget.Viewit.Chip"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/category_format_long" />
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/chip_format_shorts"
-                        style="@style/Widget.Viewit.Chip.Category"
+                        style="@style/Widget.Viewit.Chip"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/category_format_shorts" />

@@ -42,13 +42,19 @@ public final class VideoExtras {
     // 제목 → 설명 순서로 #단어를 찾아 겹치지 않게 앞에서부터 고른다
     @NonNull
     static List<String> parseHashtags(String title, String description) {
+        return parseHashtags(title, description, MAX_HASHTAGS);
+    }
+
+    // max개까지 (프로필 성향 탭의 선호 태그는 영상마다 더 많이 본다)
+    @NonNull
+    static List<String> parseHashtags(String title, String description, int max) {
         Set<String> found = new LinkedHashSet<>();
         for (String text : new String[]{title, description}) {
             if (text == null) {
                 continue;
             }
             Matcher m = HASHTAG.matcher(text);
-            while (m.find() && found.size() < MAX_HASHTAGS) {
+            while (m.find() && found.size() < max) {
                 found.add("#" + m.group(1));
             }
         }

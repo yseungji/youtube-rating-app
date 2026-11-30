@@ -1,7 +1,6 @@
 package com.example.viewit.ui.profile;
 
 import android.os.Bundle;
-import android.widget.RadioGroup;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
@@ -18,7 +17,8 @@ import com.example.viewit.databinding.ActivityPrivacySettingsBinding;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 
-// 설정 → 공개 범위 (6.3). 보관함·최근 본 영상마다 전체 공개 / 팔로워만 / 나만 보기를 고르면 바로 저장한다.
+// 설정 → 공개 범위 (6.3·8.2). 구독 채널을 전체 공개 / 팔로워만 / 나만 보기 중에서 고르면 바로 저장한다.
+// 보관함·최근 본 영상은 늘 나만 보므로 고를 것이 없다 (화면에 안내만).
 public class PrivacySettingsActivity extends AppCompatActivity {
 
     private ActivityPrivacySettingsBinding binding;
@@ -43,31 +43,17 @@ public class PrivacySettingsActivity extends AppCompatActivity {
 
         // ← 닫기, 고르면 바로 저장
         binding.privacyBack.getRoot().setOnClickListener(v -> finish());
-        binding.privacyWatchLaterGroup.setOnCheckedChangeListener((group,checkedId)->onWatchLaterChanged(checkedId));
-        binding.privacyHistoryGroup.setOnCheckedChangeListener((group,checkedId)->onHistoryChanged(checkedId));
+        binding.privacySubscriptionsGroup.setOnCheckedChangeListener((group, checkedId) -> onSubscriptionsChanged(checkedId));
         loadSaved();
     }
 
-    // 보관함 공개 범위를 골랐을 때
-    private void onWatchLaterChanged(@IdRes int checkedId) {
+    // 구독 채널 공개 범위를 골랐을 때
+    private void onSubscriptionsChanged(@IdRes int checkedId) {
         if (showingSaved) return;
-        String value = checkedId == R.id.privacy_watch_later_followers ? PrivacyRepository.FOLLOWERS
-            : checkedId == R.id.privacy_watch_later_private ? PrivacyRepository.PRIVATE
+        String value = checkedId == R.id.privacy_subscriptions_followers ? PrivacyRepository.FOLLOWERS
+            : checkedId == R.id.privacy_subscriptions_private ? PrivacyRepository.PRIVATE
             : PrivacyRepository.PUBLIC;
-        save(PrivacyRepository.FIELD_WATCH_LATER, value);
-    }
-
-    // 최근 본 영상 공개 범위를 골랐을 때
-    private void onHistoryChanged(@IdRes int checkedId) {
-        if (showingSaved) return;
-        String value = checkedId == R.id.privacy_history_followers ? PrivacyRepository.FOLLOWERS
-            : checkedId == R.id.privacy_history_private ? PrivacyRepository.PRIVATE
-            : PrivacyRepository.PUBLIC;
-        save(PrivacyRepository.FIELD_WATCH_HISTORY, value);
-    }
-
-    private void save(String field, String value) {
-        privacyRepository.save(myUid, field, value, new PrivacyRepository.Callback<Void>() {
+        privacyRepository.save(myUid, PrivacyRepository.FIELD_SUBSCRIPTIONS, value, new PrivacyRepository.Callback<Void>() {
             @Override
             public void onSuccess(Void result) {
                 Toast.makeText(PrivacySettingsActivity.this, R.string.privacy_saved, Toast.LENGTH_SHORT).show();
@@ -83,13 +69,12 @@ public class PrivacySettingsActivity extends AppCompatActivity {
 
     // 저장된 값(없으면 전체 공개)을 라디오 버튼에 채운다
     private void loadSaved() {
-        privacyRepository.load(myUid, new PrivacyRepository.Callback<PrivacyRepository.Settings>() {
+        privacyRepository.loadSubscriptionVisibility(myUid, new PrivacyRepository.Callback<String>() {
             @Override
-            public void onSuccess(PrivacyRepository.Settings settings) {
+            public void onSuccess(String value) {
                 if (isDestroyed()) return;
                 showingSaved = true;
-                binding.privacyWatchLaterGroup.check(watchLaterButton(settings.watchLater));
-                binding.privacyHistoryGroup.check(historyButton(settings.watchHistory));
+                binding.privacySubscriptionsGroup.check(buttonOf(value));
                 showingSaved = false;
             }
 
@@ -101,16 +86,10 @@ public class PrivacySettingsActivity extends AppCompatActivity {
         });
     }
 
-    private static int watchLaterButton(String value) {
-        if (PrivacyRepository.FOLLOWERS.equals(value)) return R.id.privacy_watch_later_followers;
-        if (PrivacyRepository.PRIVATE.equals(value)) return R.id.privacy_watch_later_private;
-        return R.id.privacy_watch_later_public;
-    }
-
-    private static int historyButton(String value) {
-        if (PrivacyRepository.FOLLOWERS.equals(value)) return R.id.privacy_history_followers;
-        if (PrivacyRepository.PRIVATE.equals(value)) return R.id.privacy_history_private;
-        return R.id.privacy_history_public;
+    private static int buttonOf(String value) {
+        if (PrivacyRepository.FOLLOWERS.equals(value)) return R.id.privacy_subscriptions_followers;
+        if (PrivacyRepository.PRIVATE.equals(value)) return R.id.privacy_subscriptions_private;
+        return R.id.privacy_subscriptions_public;
     }
 
     private void applySystemBarPadding() {

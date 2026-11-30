@@ -4,6 +4,7 @@ import android.accounts.Account;
 import android.app.Activity;
 import android.app.PendingIntent;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -15,7 +16,9 @@ import androidx.activity.result.IntentSenderRequest;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.example.viewit.data.SubscriptionRepository;
 import com.example.viewit.data.model.FirestorePaths;
+import com.example.viewit.data.model.SubscribedChannel;
 import com.example.viewit.data.model.Video;
 import com.google.android.gms.auth.GoogleAuthUtil;
 import com.google.android.gms.auth.api.identity.AuthorizationRequest;
@@ -147,7 +150,7 @@ public final class YouTubeAccountRepository {
                         }
                         launcher.launch(new IntentSenderRequest.Builder(pendingIntent.getIntentSender()).build());
                     } else {
-                        saveConnected(callback);
+                        saveConnected(activity, callback);
                     }
                 })
                 .addOnFailureListener(callback::onError);
@@ -166,14 +169,14 @@ public final class YouTubeAccountRepository {
             if (TextUtils.isEmpty(authorization.getAccessToken())) {
                 callback.onCancelled();
             } else {
-                saveConnected(callback);
+                saveConnected(activity, callback);
             }
         } catch (ApiException e) {
             callback.onError(e);
         }
     }
 
-    private void saveConnected(ConnectCallback callback) {
+    private void saveConnected(Context context, ConnectCallback callback) {
         DocumentReference doc = integrationDoc();
         if (doc == null) {
             callback.onError(new IllegalStateException("로그인이 필요합니다"));
@@ -187,6 +190,7 @@ public final class YouTubeAccountRepository {
                 .addOnSuccessListener(unused -> {
                     clearCache();
                     callback.onConnected();
+                    syncSubscriptionsToProfile(context, true);   // 연동하자마자 프로필 구독 채널도 올린다 (8.2)
                 })
                 .addOnFailureListener(callback::onError);
     }
@@ -212,6 +216,10 @@ public final class YouTubeAccountRepository {
 
     private void markDisconnected(Runnable onDone, ErrorListener onError) {
         clearCache();
+        String uid = currentUid();
+        if (uid != null) {
+            new SubscriptionRepository().deleteAll(uid);   // 프로필에 올려 둔 구독 채널도 지운다 (8.2)
+        }
         DocumentReference doc = integrationDoc();
         if (doc == null) {
             onDone.run();
@@ -280,6 +288,49 @@ public final class YouTubeAccountRepository {
                         callback.onError(error);
                     }
                 }, false);
+    }
+
+    // ---------- 프로필 구독 채널 올리기 (8.2) ----------
+
+    private static final String PREFS = "youtube_subscriptions";
+    private static final String KEY_SYNCED_AT = "syncedAt_";
+    private static final long SYNC_INTERVAL_MILLIS = 24 * 60 * 60 * 1000L;   // 하루에 한 번
+
+    // 내 구독 채널을 Firestore(users/{uid}/subscriptions)에 올려, 다른 사람이 내 프로필 구독 채널 탭에서 보게 한다.
+    // force가 false면 하루에 한 번만 (앱을 켤 때). 연동하지 않았으면 아무것도 안 한다. 실패해도 조용히 넘어간다
+    public void syncSubscriptionsToProfile(@NonNull Context context, boolean force) {
+        String uid = currentUid();
+        if (uid == null) {
+            return;
+        }
+        Context app = context.getApplicationContext();
+        SharedPreferences prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        long last = prefs.getLong(KEY_SYNCED_AT + uid, 0);
+        if (!force && System.currentTimeMillis() - last < SYNC_INTERVAL_MILLIS) {
+            return;
+        }
+        isConnected().addOnSuccessListener(connected -> {
+            if (!Boolean.TRUE.equals(connected)) {
+                return;
+            }
+            callWithToken(app, (token, cb) -> api.fetchMySubscriptions(token, SubscriptionRepository.MAX_CHANNELS, cb),
+                    new YouTubeApi.Callback<List<SubscribedChannel>>() {
+                        @Override
+                        public void onSuccess(List<SubscribedChannel> channels) {
+                            if (!uid.equals(currentUid())) {
+                                return;
+                            }
+                            new SubscriptionRepository().replaceAll(uid, channels)
+                                    .addOnSuccessListener(unused ->
+                                            prefs.edit().putLong(KEY_SYNCED_AT + uid, System.currentTimeMillis()).apply());
+                        }
+
+                        @Override
+                        public void onError(YouTubeException error) {
+                            // 다음에 앱을 켤 때 다시 시도한다
+                        }
+                    }, false);
+        });
     }
 
     // ---------- 내부 ----------

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 프로필 "구독 채널" 탭 (8.2). 채널 한 줄은 item_subscribed_channel. 비었거나 비공개면 빈 화면 -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/subscriptions_list"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:paddingVertical="@dimen/space_s"
+        android:clipToPadding="false"
+        android:visibility="gone"
+        tools:listitem="@layout/item_subscribed_channel" />
+
+    <include
+        android:id="@+id/subscriptions_empty"
+        layout="@layout/view_profile_empty" />
+
+    <ProgressBar
+        android:id="@+id/subscriptions_loading"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="56dp"
+        android:visibility="gone" />
+</FrameLayout>

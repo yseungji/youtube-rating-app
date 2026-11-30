@@ -27,6 +27,7 @@ import androidx.viewpager2.widget.ViewPager2;
 import com.example.viewit.databinding.ActivityMainBinding;
 import com.example.viewit.notification.PushTokenRepository;
 import com.example.viewit.notification.ReactionNotifier;
+import com.example.viewit.data.youtube.YouTubeAccountRepository;
 import com.example.viewit.ui.common.SystemBarInsets;
 import com.example.viewit.ui.common.YouTubeLinks;
 import com.example.viewit.ui.category.CategoryFragment;
@@ -103,6 +104,8 @@ public class MainActivity extends AppCompatActivity {
         ReactionNotifier.ensureChannel(this);
         PushTokenRepository.registerCurrentToken();
         askNotificationPermission();
+        // 프로필 구독 채널 탭(8.2)에 보일 내 구독 채널: 하루에 한 번 YouTube에서 받아 올린다
+        new YouTubeAccountRepository().syncSubscriptionsToProfile(this, false);
 
         // 5탭 화면을 ViewPager2에 연결해 좌우 스와이프로 전환할 수 있게 한다.
         binding.mainPager.setAdapter(new MainPagerAdapter(this));

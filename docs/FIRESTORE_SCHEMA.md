@@ -44,9 +44,9 @@ Firestore
 |       |
 |       |-- settings [본인 설정]
 |       |   `-- privacy [고정 문서]
-|       |       |-- watchHistoryVisibility: String   시청 기록 공개 범위
-|       |       |-- watchLaterVisibility: String     나중에 보기 공개 범위
-|       |       |-- subscriptionVisibility: String   구독 채널 공개 범위
+|       |       |-- watchHistoryVisibility: String   (2026-11-29부터 안 씀: 시청 기록은 본인만)
+|       |       |-- watchLaterVisibility: String     (2026-11-29부터 안 씀: 나중에 보기는 본인만)
+|       |       |-- subscriptionVisibility: String   구독 채널 공개 범위 (없으면 전체 공개)
 |       |       `-- updatedAt: Timestamp
 |       |
 |       |-- integrations [본인 연동 정보]
@@ -59,6 +59,13 @@ Firestore
 |       |   `-- {FCM 토큰} [문서 ID = 기기 토큰]
 |       |       |-- platform: String                 "android"
 |       |       `-- updatedAt: Timestamp             앱을 켤 때·토큰이 바뀔 때 저장
+|       |
+|       |-- subscriptions [구독 채널, 8.2]
+|       |   `-- {channelId} [문서 ID = YouTube 채널 ID]
+|       |       |-- title: String                    채널 이름
+|       |       |-- thumbnailUrl: String             채널 사진
+|       |       |-- order: Number                    YouTube가 준 순서 (관련성 순)
+|       |       `-- updatedAt: Timestamp             주인 앱이 연동할 때·하루 한 번 통째로 다시 올림
 |       |
 |       |-- watchHistory [앱에서 본 영상]
 |       |   `-- {videoId}
@@ -230,7 +237,9 @@ Storage
 - `integrations`, `blockedUsers`, `ratingReadStates`, `fcmTokens`와 `settings`의 다른 문서는 본인 전용입니다.
 - 푸시 알림 (2026-11-29): 서버 함수(`functions/index.js`)가 `ratings/{id}/likes/{uid}`·`ratings/{id}/comments/{id}` 생성을 보고, 평가 주인의 `fcmTokens` 전부로 data 메시지를 보냅니다. 자기 평가에 자기가 누른 것과 평가 주인이 차단한 사람의 반응은 보내지 않고, 폐기된 토큰은 함수가 지웁니다. 로그아웃하면 앱이 이 기기 토큰 문서를 지우고 토큰을 폐기합니다.
 - `settings/privacy`는 로그인한 사람이 읽을 수 있습니다 (다른 사람 프로필에 어떤 탭을 보여 줄지 정함). 쓰기는 본인만, 값은 `public` / `followers` / `private`.
-- 시청 기록(`watchHistory`)·나중에 보기(`watchLater`)는 각각의 공개 범위를 따릅니다. **값이 없으면 전체 공개**(2026-11-27 결정), `followers`는 `follows/{읽는 사람}_{주인}`이 있을 때, 주인이 읽는 사람을 차단했으면 못 읽습니다. 구독 채널은 8.2에서 붙입니다.
+- 시청 기록(`watchHistory`)·나중에 보기(`watchLater`)는 **본인만** 읽습니다 (2026-11-29 결정, 다른 사람 프로필에서 뺌).
+- 구독 채널(`subscriptions`)은 `subscriptionVisibility`를 따릅니다. **값이 없으면 전체 공개**, `followers`는 `follows/{읽는 사람}_{주인}`이 있을 때, 주인이 읽는 사람을 차단했으면 못 읽습니다. 주인 앱이 YouTube(subscriptions.list, 50개당 1유닛, 최대 200개)에서 받아 올리고, YouTube 연동을 해제하면 지웁니다.
+- 프로필 "성향" 탭은 따로 저장하지 않고 공개 평가(`ratings`)와 저장된 영상(`videos`의 채널 이름)으로 앱에서 계산합니다.
 - 비공개 평가와 그 하위 좋아요·댓글은 평가 작성자에게만 읽기를 허용합니다.
 - 프로필의 공개 문서에는 이메일·비밀번호·OAuth 토큰을 넣지 않습니다.
 - 실제 접근 제어는 Security Rules와 필요한 서버 처리로 구현합니다. 문서 경로만으로 보호되지는 않습니다.
@@ -244,7 +253,8 @@ Storage
 | `users/{uid}` | 로그인한 사람 | 본인만 |
 | `users/{uid}/…` (integrations, blockedUsers, ratingReadStates 등) | 본인만 | 본인만 |
 | `users/{uid}/settings/privacy` | 로그인한 사람 | 본인만, 공개 범위 값 3가지만 |
-| `users/{uid}/watchLater`, `watchHistory` | 본인, 또는 공개 범위가 허용하고 차단당하지 않은 사람 | 본인만 |
+| `users/{uid}/watchLater`, `watchHistory` | 본인만 | 본인만 |
+| `users/{uid}/subscriptions` | 본인, 또는 구독 채널 공개 범위가 허용하고 차단당하지 않은 사람 | 본인만 |
 | `usernames/{username}` | 로그인한 사람 | 본인 uid로만 만들기·지우기, 아이디 형식 검사 |
 | `follows/{followerId}_{followingId}` | 로그인한 사람 | 팔로우한 본인만 만들기, 자기 자신 금지, 상대가 나를 차단했으면 금지. 지우기는 팔로우한 사람·팔로우당한 사람 |
 | `ratings/{uid}_{videoId}` | 공개이거나 내 평가 (없는 문서는 "없음"으로 읽힘) | 작성자만. 별점 1~5 정수, 공개 범위 public·private. **누구나 공개 평가의 `likeCount`·`commentCount`만 ±1** |

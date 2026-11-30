@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 설정 → 공개 범위 (6.3). 보관함·최근 본 영상마다 [전체 공개 | 팔로워만 | 나만 보기] 중 하나.
+<!-- 설정 → 공개 범위 (6.3·8.2). 구독 채널을 [전체 공개 | 팔로워만 | 나만 보기] 중 하나로.
      고르면 바로 저장된다 (PrivacySettingsActivity). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/main"
@@ -51,91 +51,56 @@
                 android:text="@string/privacy_intro"
                 android:textAppearance="@style/TextAppearance.Viewit.Body.Secondary" />
 
-            <!-- 보관함 -->
+            <!-- 구독 채널 (8.2): 다른 사람 프로필의 구독 채널 탭 -->
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_xl"
-                android:text="@string/privacy_watch_later"
+                android:text="@string/privacy_subscriptions"
                 android:textAppearance="@style/TextAppearance.Viewit.Section" />
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/privacy_watch_later_desc"
+                android:text="@string/privacy_subscriptions_desc"
                 android:textAppearance="@style/TextAppearance.Viewit.Meta" />
 
             <RadioGroup
-                android:id="@+id/privacy_watch_later_group"
+                android:id="@+id/privacy_subscriptions_group"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_s"
                 android:orientation="horizontal">
 
                 <RadioButton
-                    android:id="@+id/privacy_watch_later_public"
+                    android:id="@+id/privacy_subscriptions_public"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="@string/privacy_public" />
 
                 <RadioButton
-                    android:id="@+id/privacy_watch_later_followers"
+                    android:id="@+id/privacy_subscriptions_followers"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="@string/privacy_followers" />
 
                 <RadioButton
-                    android:id="@+id/privacy_watch_later_private"
+                    android:id="@+id/privacy_subscriptions_private"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="@string/privacy_private" />
             </RadioGroup>
 
-            <!-- 최근 본 영상 -->
+            <!-- 보관함·최근 본 영상은 늘 나만 본다 -->
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_xl"
-                android:text="@string/privacy_history"
-                android:textAppearance="@style/TextAppearance.Viewit.Section" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/privacy_history_desc"
+                android:text="@string/privacy_lists_private"
                 android:textAppearance="@style/TextAppearance.Viewit.Meta" />
-
-            <RadioGroup
-                android:id="@+id/privacy_history_group"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/space_s"
-                android:orientation="horizontal">
-
-                <RadioButton
-                    android:id="@+id/privacy_history_public"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/privacy_public" />
-
-                <RadioButton
-                    android:id="@+id/privacy_history_followers"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/privacy_followers" />
-
-                <RadioButton
-                    android:id="@+id/privacy_history_private"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/privacy_private" />
-            </RadioGroup>
 
             <TextView
                 android:layout_width="match_parent"

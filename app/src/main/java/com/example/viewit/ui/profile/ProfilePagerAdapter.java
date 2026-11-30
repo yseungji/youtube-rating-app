@@ -11,10 +11,13 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-// 프로필 탭 화면. 내 프로필은 평가·보관함·최근 본 영상 3개.
-// 다른 사람 프로필은 공개 평가에, 공개 범위(6.3)가 허용한 보관함·최근 본 영상만 더한다 (setTabs).
+// 프로필 탭 화면 (2026-11-29).
+// 내 프로필: 평가 · 보관함 · 최근 본 영상 · 성향
+// 다른 사람 프로필: 평가 · 구독 채널 · 성향 (보관함·최근 본 영상은 본인만 본다)
 public class ProfilePagerAdapter extends FragmentStateAdapter {
     public static final String TYPE_RATINGS = "ratings";
+    public static final String TYPE_SUBSCRIPTIONS = "subscriptions";
+    public static final String TYPE_TASTE = "taste";
 
     private final String uid;
     private final boolean isMine;
@@ -25,20 +28,10 @@ public class ProfilePagerAdapter extends FragmentStateAdapter {
         this.uid = uid;
         this.isMine = isMine;
         if (isMine) {
-            tabs.addAll(Arrays.asList(TYPE_RATINGS, TYPE_WATCH_LATER, TYPE_HISTORY));
+            tabs.addAll(Arrays.asList(TYPE_RATINGS, TYPE_WATCH_LATER, TYPE_HISTORY, TYPE_TASTE));
         } else {
-            tabs.add(TYPE_RATINGS);   // 공개 범위를 확인하면 setTabs로 늘어난다
+            tabs.addAll(Arrays.asList(TYPE_RATINGS, TYPE_SUBSCRIPTIONS, TYPE_TASTE));
         }
-    }
-
-    // 보여 줄 탭 바꾸기 (다른 사람 프로필). 탭 줄(TabLayoutMediator)도 따라 바뀐다
-    public void setTabs(List<String> newTabs) {
-        if (tabs.equals(newTabs)) {
-            return;
-        }
-        tabs.clear();
-        tabs.addAll(newTabs);
-        notifyDataSetChanged();
     }
 
     public String getTabType(int position) {
@@ -51,8 +44,11 @@ public class ProfilePagerAdapter extends FragmentStateAdapter {
         String type = tabs.get(position);
         if (TYPE_RATINGS.equals(type))
             return ProfileRatingsFragment.newInstance(uid, !isMine);
-        else
-            return ProfileListFragment.newInstance(type, isMine ? null : uid);
+        if (TYPE_SUBSCRIPTIONS.equals(type))
+            return ProfileSubscriptionsFragment.newInstance(uid);
+        if (TYPE_TASTE.equals(type))
+            return ProfileTasteFragment.newInstance(uid);
+        return ProfileListFragment.newInstance(type, null);   // 보관함·최근 본 영상 (내 것만)
     }
 
     @Override
@@ -77,6 +73,8 @@ public class ProfilePagerAdapter extends FragmentStateAdapter {
     private static long idOf(String type) {
         if (TYPE_RATINGS.equals(type)) return 0;
         if (TYPE_WATCH_LATER.equals(type)) return 1;
-        return 2;
+        if (TYPE_HISTORY.equals(type)) return 2;
+        if (TYPE_SUBSCRIPTIONS.equals(type)) return 3;
+        return 4;
     }
 }

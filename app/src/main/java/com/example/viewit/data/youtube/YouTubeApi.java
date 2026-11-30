@@ -9,6 +9,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.example.viewit.BuildConfig;
+import com.example.viewit.data.model.SubscribedChannel;
 import com.example.viewit.data.model.Video;
 import com.google.firebase.Timestamp;
 
@@ -75,6 +76,9 @@ public final class YouTubeApi {
     private final String apiKey;
     // 영상 상세의 조회수·해시태그. 앱이 켜져 있는 동안 같은 영상은 다시 받지 않는다 (할당량 절약)
     private final Map<String, VideoExtras> extrasCache = new ConcurrentHashMap<>();
+    // 프로필 성향 탭 선호 태그용: 영상 ID → 업로더가 쓴 #해시태그. 앱이 켜져 있는 동안만
+    private final Map<String, List<String>> hashtagCache = new ConcurrentHashMap<>();
+    private static final int HASHTAGS_PER_VIDEO = 10;
 
     private YouTubeApi(String apiKey) {
         this.apiKey = apiKey;
@@ -132,6 +136,49 @@ public final class YouTubeApi {
                 VideoExtras extras = fetchVideoExtrasBlocking(videoId);
                 extrasCache.put(videoId, extras);
                 mainHandler.post(() -> callback.onSuccess(extras));
+            } catch (YouTubeException e) {
+                mainHandler.post(() -> callback.onError(e));
+            }
+        });
+    }
+
+    // 여러 영상의 #해시태그를 한 번에 (프로필 성향 탭 선호 태그). 50개마다 요청 1번 = 1유닛.
+    // 결과: 영상 ID → 해시태그("#" 붙음, 영상마다 최대 10개). 없는 영상은 빠진다
+    public void fetchHashtags(@NonNull List<String> videoIds, @NonNull Callback<Map<String, List<String>>> callback) {
+        executor.execute(() -> {
+            try {
+                Map<String, List<String>> result = new HashMap<>();
+                List<String> missing = new ArrayList<>();
+                for (String id : videoIds) {
+                    List<String> cached = hashtagCache.get(id);
+                    if (cached != null) result.put(id, cached);
+                    else if (!missing.contains(id)) missing.add(id);
+                }
+                if (!missing.isEmpty()) {
+                    requireApiKey();
+                    for (int start = 0; start < missing.size(); start += MAX_IDS_PER_REQUEST) {
+                        List<String> chunk = missing.subList(start, Math.min(start + MAX_IDS_PER_REQUEST, missing.size()));
+                        String url = Uri.parse(VIDEOS_URL).buildUpon()
+                                .appendQueryParameter("part", "snippet")
+                                .appendQueryParameter("id", TextUtils.join(",", chunk))
+                                .appendQueryParameter("fields", "items(id,snippet(title,description))")
+                                .appendQueryParameter("key", apiKey)
+                                .build()
+                                .toString();
+                        JSONArray items = get(url).optJSONArray("items");
+                        if (items == null) continue;
+                        for (int i = 0; i < items.length(); i++) {
+                            JSONObject item = items.optJSONObject(i);
+                            JSONObject snippet = item == null ? null : item.optJSONObject("snippet");
+                            if (snippet == null) continue;
+                            List<String> tags = VideoExtras.parseHashtags(snippet.optString("title"),
+                                    snippet.optString("description"), HASHTAGS_PER_VIDEO);
+                            hashtagCache.put(item.optString("id"), tags);
+                            result.put(item.optString("id"), tags);
+                        }
+                    }
+                }
+                mainHandler.post(() -> callback.onSuccess(result));
             } catch (YouTubeException e) {
                 mainHandler.post(() -> callback.onError(e));
             }
@@ -332,6 +379,55 @@ public final class YouTubeApi {
             }
             mainHandler.post(done);
         });
+    }
+
+    // 내가 구독한 채널 목록 (8.2 프로필 구독 채널 탭에 올릴 것). YouTube 관련성 순, 50개마다 1유닛, 최대 maxChannels개
+    public void fetchMySubscriptions(@NonNull String accessToken, int maxChannels,
+                                     @NonNull Callback<List<SubscribedChannel>> callback) {
+        executor.execute(() -> {
+            try {
+                List<SubscribedChannel> channels = fetchMySubscriptionsBlocking(accessToken, maxChannels);
+                mainHandler.post(() -> callback.onSuccess(channels));
+            } catch (YouTubeException e) {
+                mainHandler.post(() -> callback.onError(e));
+            }
+        });
+    }
+
+    private List<SubscribedChannel> fetchMySubscriptionsBlocking(String token, int maxChannels) throws YouTubeException {
+        List<SubscribedChannel> channels = new ArrayList<>();
+        String pageToken = null;
+        do {
+            Uri.Builder url = Uri.parse(SUBSCRIPTIONS_URL).buildUpon()
+                    .appendQueryParameter("part", "snippet")
+                    .appendQueryParameter("mine", "true")
+                    .appendQueryParameter("order", "relevance")
+                    .appendQueryParameter("maxResults", String.valueOf(MAX_IDS_PER_REQUEST))
+                    .appendQueryParameter("fields",
+                            "nextPageToken,items(snippet(title,resourceId/channelId,thumbnails/default/url))");
+            if (pageToken != null) {
+                url.appendQueryParameter("pageToken", pageToken);
+            }
+            JSONObject response = get(url.build().toString(), token);
+            JSONArray items = response.optJSONArray("items");
+            if (items != null) {
+                for (int i = 0; i < items.length() && channels.size() < maxChannels; i++) {
+                    JSONObject snippet = items.optJSONObject(i).optJSONObject("snippet");
+                    if (snippet == null) continue;
+                    JSONObject resourceId = snippet.optJSONObject("resourceId");
+                    String channelId = resourceId == null ? "" : resourceId.optString("channelId");
+                    if (channelId.isEmpty()) continue;
+                    JSONObject thumbnails = snippet.optJSONObject("thumbnails");
+                    JSONObject small = thumbnails == null ? null : thumbnails.optJSONObject("default");
+                    String thumbnail = small == null ? "" : small.optString("url");
+                    channels.add(new SubscribedChannel(channelId, snippet.optString("title"), thumbnail,
+                            channels.size()));
+                }
+            }
+            String next = response.optString("nextPageToken", "");
+            pageToken = next.isEmpty() ? null : next;
+        } while (pageToken != null && channels.size() < maxChannels);
+        return channels;
     }
 
     // 1) 내 구독 채널 → 2) 채널별 업로드 재생목록 → 3) 재생목록마다 최신 영상 → 4) 영상 정보

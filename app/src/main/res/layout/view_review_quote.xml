@@ -20,7 +20,17 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/space_xs"
         android:textAppearance="@style/TextAppearance.Viewit.Rating"
-        tools:text="★★★★☆ 4점" />
+        tools:text="★★★★☆ 4.2점" />
+
+    <TextView
+        android:id="@+id/review_quote_criteria"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:textAppearance="@style/TextAppearance.Viewit.Caption"
+        android:visibility="gone"
+        tools:text="재미 4.5 · 독창성 3.0 · 영상미 5.0"
+        tools:visibility="visible" />
 
     <TextView
         android:id="@+id/review_quote_comment"

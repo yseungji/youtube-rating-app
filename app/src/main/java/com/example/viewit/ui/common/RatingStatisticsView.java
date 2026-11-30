@@ -54,14 +54,14 @@ public class RatingStatisticsView extends LinearLayout {
 
         long max = 0;
         long[] values = new long[Rating.MAX_SCORE];
-        for (int score = Rating.MIN_SCORE; score <= Rating.MAX_SCORE; score++) {
-            Long value = distribution == null ? null : distribution.get(Video.distributionKey(score));
-            values[score - 1] = value == null ? 0 : value;
-            max = Math.max(max, values[score - 1]);
+        for (int bucket = Rating.MIN_BUCKET; bucket <= Rating.MAX_SCORE; bucket++) {
+            Long value = distribution == null ? null : distribution.get(Video.distributionKey(bucket));
+            values[bucket - 1] = value == null ? 0 : value;
+            max = Math.max(max, values[bucket - 1]);
         }
-        for (int score = Rating.MIN_SCORE; score <= Rating.MAX_SCORE; score++) {
-            int percent = max == 0 ? 0 : (int) Math.round(values[score - 1] * 100.0 / max);
-            bars[score - 1].setProgressCompat(percent, false);
+        for (int bucket = Rating.MIN_BUCKET; bucket <= Rating.MAX_SCORE; bucket++) {
+            int percent = max == 0 ? 0 : (int) Math.round(values[bucket - 1] * 100.0 / max);
+            bars[bucket - 1].setProgressCompat(percent, false);
         }
     }
 
@@ -72,7 +72,7 @@ public class RatingStatisticsView extends LinearLayout {
     // 5점 줄이 맨 위에 오도록 5 → 1 순서로 막대를 만든다
     private void buildBars(Context context) {
         int rowHeight = dp(20);
-        for (int score = Rating.MAX_SCORE; score >= Rating.MIN_SCORE; score--) {
+        for (int score = Rating.MAX_SCORE; score >= Rating.MIN_BUCKET; score--) {
             LinearLayout row = new LinearLayout(context);
             row.setOrientation(HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);

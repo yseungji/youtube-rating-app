@@ -12,7 +12,7 @@
     <string name="banner_saved">배너를 바꿨어요</string>
     <string name="banner_save_failed">배너를 바꾸지 못했어요. 잠시 후 다시 시도해 주세요</string>
     <string name="rated_load_failed">평가 목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요</string>
-    <string name="rated_meta">%1$s %2$d점 · %3$s</string>
-    <string name="rated_meta_private">%1$s %2$d점 · 나만 보기 · %3$s</string>
+    <string name="rated_meta">%1$s %2$s점 · %3$s</string>
+    <string name="rated_meta_private">%1$s %2$s점 · 나만 보기 · %3$s</string>
     <string name="rated_unknown_video">영상 정보를 불러오지 못했어요</string>
 </resources>

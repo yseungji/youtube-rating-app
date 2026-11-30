@@ -12,6 +12,7 @@ import com.example.viewit.data.model.Rating;
 import com.example.viewit.databinding.FragmentRateBinding;
 import com.example.viewit.databinding.ItemRatingBinding;
 import com.example.viewit.databinding.ItemRatingTileBinding;
+import com.example.viewit.ui.common.RatingFormat;
 import com.example.viewit.ui.common.ThumbnailLoader;
 
 import java.util.ArrayList;
@@ -43,7 +44,7 @@ public class RatingTileAdapter extends RecyclerView.Adapter<RatingTileAdapter.Ti
             this.b =b;
         }
         void bind(Rating rating, onTileClickListener listener){
-            b.ratingTileScore.setText(String.valueOf(rating.getScore()));
+            b.ratingTileScore.setText(RatingFormat.scoreNumber(rating.getScore()));
             // 썸네일: Rating에는 videoId만 있으므로 YouTube 기본 썸네일 주소를 만들어 불러온다 (ProfileFragment 배너와 같은 주소)
             String thumbnailUrl = "https://i.ytimg.com/vi/" + rating.getVideoId() + "/hqdefault.jpg";
             ThumbnailLoader.load(b.ratingTileImage, thumbnailUrl);

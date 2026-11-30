@@ -21,9 +21,9 @@ public class Video {
     private Timestamp fetchedAt;        // 영상 정보 수집 시각 (30일 지나면 다시 받기)
     // 아래는 ratings에서 계산하는 공개 평가 집계값. 일반 사용자가 직접 수정하지 않는다.
     private long publicRatingCount;     // 공개 평가 수
-    private long ratingSum;             // 공개 별점 합계
+    private double ratingSum;           // 공개 별점 합계 (0.1 단위 소수 포함)
     private double ratingAverage;       // 공개 별점 평균
-    private Map<String, Long> ratingDistribution = new HashMap<>(); // 별점 분포, 키 s1~s5
+    private Map<String, Long> ratingDistribution = new HashMap<>(); // 별점 구간 분포, 키 s1~s5
     private Timestamp statsUpdatedAt;   // 집계 갱신 시각
 
     public Video() {
@@ -114,11 +114,11 @@ public class Video {
         this.publicRatingCount = publicRatingCount;
     }
 
-    public long getRatingSum() {
+    public double getRatingSum() {
         return ratingSum;
     }
 
-    public void setRatingSum(long ratingSum) {
+    public void setRatingSum(double ratingSum) {
         this.ratingSum = ratingSum;
     }
 

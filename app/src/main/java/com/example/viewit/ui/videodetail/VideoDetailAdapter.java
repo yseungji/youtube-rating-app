@@ -20,6 +20,7 @@ import com.example.viewit.data.model.FirestorePaths;
 import com.example.viewit.data.model.Rating;
 import com.example.viewit.data.model.User;
 import com.example.viewit.databinding.ItemReviewDetailBinding;
+import com.example.viewit.ui.common.RatingCriteriaCatalog;
 import com.example.viewit.ui.common.RatingFormat;
 import com.example.viewit.ui.common.TimeAgoFormat;
 import com.firebase.ui.firestore.paging.FirestorePagingAdapter;
@@ -156,7 +157,17 @@ public class VideoDetailAdapter extends FirestorePagingAdapter<Rating, VideoDeta
                     ? context.getString(R.string.video_detail_review_unknown_time)
                     : TimeAgoFormat.format(context, rating.getCreatedAt().toDate(), new Date());
             itemBinding.reviewRating.setText(context.getString(
-                    R.string.video_detail_review_score, RatingFormat.stars(rating.getScore()), rating.getScore()));
+                    R.string.video_detail_review_score,
+                    RatingFormat.stars(rating.getScore()),
+                    RatingFormat.scoreNumber(rating.getScore())));
+            String criteriaLine = RatingCriteriaCatalog.formatCriteriaLine(
+                    context, rating.getCategoryId(), rating.getCriteria());
+            if (criteriaLine.isEmpty()) {
+                itemBinding.reviewCriteria.setVisibility(View.GONE);
+            } else {
+                itemBinding.reviewCriteria.setText(criteriaLine);
+                itemBinding.reviewCriteria.setVisibility(View.VISIBLE);
+            }
             String comment = rating.getComment();
             itemBinding.reviewComment.setText(comment == null || comment.trim().isEmpty()
                     ? context.getString(R.string.video_detail_review_no_comment) : comment);

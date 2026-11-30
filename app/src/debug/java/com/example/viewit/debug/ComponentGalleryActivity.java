@@ -69,8 +69,8 @@ public class ComponentGalleryActivity extends AppCompatActivity {
         setTile(binding.galleryTile3, 3);
     }
 
-    private void setTile(ItemRatingTileBinding tile, int score) {
-        tile.ratingTileScore.setText(String.valueOf(score));
+    private void setTile(ItemRatingTileBinding tile, double score) {
+        tile.ratingTileScore.setText(RatingFormat.scoreNumber(score));
     }
 
     private void showPeopleComponents() {
@@ -110,11 +110,14 @@ public class ComponentGalleryActivity extends AppCompatActivity {
     }
 
     private void showRatingComponents() {
-        binding.galleryRatingPanel.setScore(4);
+        binding.galleryRatingPanel.setCategoryId("20");
+        binding.galleryRatingPanel.setCriteriaValues(4.5, 3.0, 5.0);
         binding.galleryRatingPanel.setOnSaveClickListener(v -> Toast.makeText(this,
-                binding.galleryRatingPanel.getScore() + "점 · " + binding.galleryRatingPanel.getRatingVisibility(),
+                RatingFormat.scoreNumber(binding.galleryRatingPanel.getScore()) + "점 · "
+                        + binding.galleryRatingPanel.getRatingVisibility(),
                 Toast.LENGTH_SHORT).show());
 
+        binding.galleryRatingPanelSaved.setCategoryId("20");
         binding.galleryRatingPanelSaved.setScore(4);
         binding.galleryRatingPanelSaved.setRatingVisibility(Rating.VISIBILITY_PRIVATE);
         binding.galleryRatingPanelSaved.setSaved(true);
@@ -142,8 +145,9 @@ public class ComponentGalleryActivity extends AppCompatActivity {
         stars.setRating(average);
     }
 
-    private String ratingText(int score) {
-        return RatingFormat.stars(score) + "  " + getString(R.string.rating_score, score);
+    private String ratingText(double score) {
+        return RatingFormat.stars(score) + "  "
+                + getString(R.string.rating_score, RatingFormat.scoreNumber(score));
     }
 
     private static String initial(String name) {

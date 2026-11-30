@@ -1,32 +1,39 @@
 package com.example.viewit.ui.common;
 
 import android.content.Context;
-import android.content.res.ColorStateList;
 import android.util.AttributeSet;
 import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.ViewConfiguration;
+import android.view.ViewParent;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 
 import androidx.annotation.Nullable;
-import androidx.core.content.ContextCompat;
-import androidx.core.widget.ImageViewCompat;
 
 import com.example.viewit.R;
 import com.example.viewit.data.model.Rating;
 
-// 별 다섯 개를 눌러 1~5점을 고르는 입력 (Figma UI4/RatingPanel의 별 줄). 고른 별까지 코랄, 나머지는 회색.
+// 별 다섯 개를 눌러 0.5~5.0점(0.5점 단위)을 고르는 입력.
+// 별의 왼쪽 절반을 누르면 x.5점, 오른쪽 절반을 누르면 x.0점이며, 가로 드래그로도 조절할 수 있다.
 public class StarRatingInputView extends LinearLayout {
 
     // 별점이 바뀔 때 알림
     public interface OnScoreChangeListener {
-        void onScoreChanged(int score);
+        void onScoreChanged(double score);
     }
 
-    private static final int STAR_TOUCH_DP = 40;   // 손가락으로 누르는 영역
-    private static final int STAR_PADDING_DP = 6;  // 별 크기 = 40 - 6×2 = 28dp
+    private static final int STAR_TOUCH_WIDTH_DP = 34;   // 별 5개 = 170dp (기준 라벨·점수와 한 줄 배치)
+    private static final int STAR_TOUCH_HEIGHT_DP = 36;
+    private static final int STAR_PADDING_DP = 5;        // 별 아이콘 크기 = 24dp
+    private static final int FULL_LEVEL = 10000;
 
     private final ImageView[] stars = new ImageView[Rating.MAX_SCORE];
-    private int score;                             // 0이면 아직 고르지 않음
+    private final int touchSlop;
+    private double score;                                // 0이면 아직 고르지 않음
+    private float downX;
+    private float downY;
+    private boolean draggingHorizontal;
     @Nullable
     private OnScoreChangeListener listener;
 
@@ -38,29 +45,34 @@ public class StarRatingInputView extends LinearLayout {
         super(context, attrs);
         setOrientation(HORIZONTAL);
         setGravity(Gravity.CENTER_VERTICAL);
+        setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
+        touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
 
-        int size = dp(STAR_TOUCH_DP);
+        int width = dp(STAR_TOUCH_WIDTH_DP);
+        int height = dp(STAR_TOUCH_HEIGHT_DP);
         int padding = dp(STAR_PADDING_DP);
         for (int i = 0; i < stars.length; i++) {
-            int starScore = i + 1;
             ImageView star = new ImageView(context);
-            star.setImageResource(R.drawable.ic_star);
+            star.setImageResource(R.drawable.ic_star_partial);
             star.setPadding(padding, padding, padding, padding);
-            star.setContentDescription(context.getString(R.string.rating_star_description, starScore));
-            star.setOnClickListener(v -> setScoreFromUser(starScore));
-            addView(star, new LayoutParams(size, size));
+            star.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            addView(star, new LayoutParams(width, height));
             stars[i] = star;
         }
         updateStars();
     }
 
-    public int getScore() {
+    public double getScore() {
         return score;
     }
 
-    // 코드에서 별점을 정할 때 (저장된 평가 불러오기 등). 리스너는 부르지 않는다
-    public void setScore(int score) {
-        this.score = Math.max(0, Math.min(Rating.MAX_SCORE, score));
+    // 코드에서 별점을 정할 때 (저장된 평가 불러오기 등). 리스너는 부르지 않는다. 0은 미선택.
+    public void setScore(double score) {
+        if (score <= 0.0 || Double.isNaN(score) || Double.isInfinite(score)) {
+            this.score = 0.0;
+        } else {
+            this.score = Rating.roundToHalf(score);
+        }
         updateStars();
     }
 
@@ -69,25 +81,80 @@ public class StarRatingInputView extends LinearLayout {
     }
 
     @Override
-    public void setEnabled(boolean enabled) {
-        super.setEnabled(enabled);
-        for (ImageView star : stars) {
-            star.setEnabled(enabled);
+    public boolean onTouchEvent(MotionEvent event) {
+        if (!isEnabled()) {
+            return false;
         }
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            downX = event.getX();
+            downY = event.getY();
+            draggingHorizontal = false;
+            return true;
+        }
+        if (action == MotionEvent.ACTION_MOVE) {
+            float dx = Math.abs(event.getX() - downX);
+            float dy = Math.abs(event.getY() - downY);
+            if (!draggingHorizontal && dx > touchSlop && dx > dy) {
+                draggingHorizontal = true;
+                ViewParent parent = getParent();
+                if (parent != null) {
+                    parent.requestDisallowInterceptTouchEvent(true);
+                }
+            }
+            if (draggingHorizontal) {
+                setScoreFromUser(scoreForX(event.getX()));
+            }
+            return true;
+        }
+        if (action == MotionEvent.ACTION_UP) {
+            setScoreFromUser(scoreForX(event.getX()));
+            draggingHorizontal = false;
+            performClick();
+            return true;
+        }
+        if (action == MotionEvent.ACTION_CANCEL) {
+            draggingHorizontal = false;
+            return false;
+        }
+        return super.onTouchEvent(event);
     }
 
-    private void setScoreFromUser(int newScore) {
+    @Override
+    public boolean performClick() {
+        return super.performClick();
+    }
+
+    private double scoreForX(float x) {
+        int contentWidth = getWidth() - getPaddingLeft() - getPaddingRight();
+        if (contentWidth <= 0) {
+            return Rating.MIN_SCORE;
+        }
+        double relativeX = x - getPaddingLeft();
+        double starWidth = contentWidth / (double) Rating.MAX_SCORE;
+        int halfSteps = (int) Math.ceil((relativeX / starWidth) * 2.0);
+        int clampedSteps = Math.max(1, Math.min(Rating.MAX_SCORE * 2, halfSteps));
+        return clampedSteps * 0.5;
+    }
+
+    private void setScoreFromUser(double newScore) {
+        double previous = this.score;
         setScore(newScore);
-        if (listener != null) {
-            listener.onScoreChanged(score);
+        if (listener != null && Math.abs(previous - this.score) > 1e-6) {
+            listener.onScoreChanged(this.score);
         }
     }
 
     private void updateStars() {
-        ColorStateList on = ColorStateList.valueOf(ContextCompat.getColor(getContext(), R.color.positive));
-        ColorStateList off = ColorStateList.valueOf(ContextCompat.getColor(getContext(), R.color.border_default));
         for (int i = 0; i < stars.length; i++) {
-            ImageViewCompat.setImageTintList(stars[i], i < score ? on : off);
+            double fill = Math.max(0.0, Math.min(1.0, score - i));
+            stars[i].setImageLevel((int) Math.round(fill * FULL_LEVEL));
+        }
+        if (score > 0.0) {
+            setContentDescription(getContext().getString(
+                    R.string.rating_star_description, RatingFormat.scoreNumber(score)));
+        } else {
+            setContentDescription(getContext().getString(R.string.rating_criteria_unset));
         }
     }
 

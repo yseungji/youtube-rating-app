@@ -23,6 +23,7 @@ import com.example.viewit.data.model.User;
 import com.example.viewit.data.model.Video;
 import com.example.viewit.databinding.ItemFeedPostBinding;
 import com.example.viewit.ui.common.DurationFormat;
+import com.example.viewit.ui.common.RatingCriteriaCatalog;
 import com.example.viewit.ui.common.RatingFormat;
 import com.example.viewit.ui.common.ThumbnailLoader;
 import com.example.viewit.ui.common.TimeAgoFormat;
@@ -70,10 +71,18 @@ class FeedViewHolder extends RecyclerView.ViewHolder {
                 ? context.getString(R.string.feed_unknown_time)
                 : TimeAgoFormat.format(context, rating.getCreatedAt().toDate(), new Date());
 
-        // 1) 기본 평가 데이터 채우기 (별점, 한줄평, 좋아요 수, 댓글 수)
+        // 1) 기본 평가 데이터 채우기 (별점, 세부 기준, 한줄평, 좋아요 수, 댓글 수)
         itemBinding.feedQuote.reviewQuoteRating.setText(
                 RatingFormat.stars(rating.getScore()) + " "
-                        + context.getString(R.string.rating_score, rating.getScore()));
+                        + context.getString(R.string.rating_score, RatingFormat.scoreNumber(rating.getScore())));
+        String criteriaLine = RatingCriteriaCatalog.formatCriteriaLine(
+                context, rating.getCategoryId(), rating.getCriteria());
+        if (criteriaLine.isEmpty()) {
+            itemBinding.feedQuote.reviewQuoteCriteria.setVisibility(View.GONE);
+        } else {
+            itemBinding.feedQuote.reviewQuoteCriteria.setText(criteriaLine);
+            itemBinding.feedQuote.reviewQuoteCriteria.setVisibility(View.VISIBLE);
+        }
         String comment = rating.getComment();
         itemBinding.feedQuote.reviewQuoteComment.setText(
                 comment == null || comment.trim().isEmpty()

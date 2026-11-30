@@ -146,7 +146,26 @@ service cloud.firestore {
     // ---------- 평가 ----------
 
     function validScore(score) {
-      return score is int && score >= 1 && score <= 5;
+      return (score is int || score is float)
+        && score >= 0.5 && score <= 5.0
+        && math.abs(score * 10.0 - math.round(score * 10.0)) < 0.0001;
+    }
+
+    function validCriterionScore(score) {
+      return (score is int || score is float)
+        && score >= 0.5 && score <= 5.0
+        && math.abs(score * 2.0 - math.round(score * 2.0)) < 0.0001;
+    }
+
+    function validCriteria(data) {
+      return !('criteria' in data)
+        || data.criteria == null
+        || (data.criteria is map
+          && data.criteria.keys().hasOnly(['c1', 'c2', 'c3'])
+          && data.criteria.size() == 3
+          && validCriterionScore(data.criteria.c1)
+          && validCriterionScore(data.criteria.c2)
+          && validCriterionScore(data.criteria.c3));
     }
 
     function validVisibility(visibility) {
@@ -171,13 +190,15 @@ service cloud.firestore {
         && request.resource.data.userId == request.auth.uid
         && ratingId == request.auth.uid + '_' + request.resource.data.videoId
         && validScore(request.resource.data.score)
+        && validCriteria(request.resource.data)
         && validVisibility(request.resource.data.visibility)
         && request.resource.data.get('likeCount', 0) == 0
         && request.resource.data.get('commentCount', 0) == 0;
 
       allow update: if (isAuthor()
-          && onlyChanges(['score', 'comment', 'visibility', 'categoryId', 'updatedAt'])
+          && onlyChanges(['score', 'criteria', 'comment', 'visibility', 'categoryId', 'updatedAt'])
           && validScore(request.resource.data.score)
+          && validCriteria(request.resource.data)
           && validVisibility(request.resource.data.visibility))
         || (canSeeRating() && (counterStep('likeCount') || counterStep('commentCount')));
 

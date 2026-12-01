@@ -23,7 +23,7 @@ class CategoryVideoViewHolder extends RecyclerView.ViewHolder {
 
     private final ItemCategoryVideoBinding itemBinding;
     private final CategoryVideoAdapter.OnMoreClickListener moreListener;
-    private final List<Video> list;   // 지금 화면에 보이는 목록 (쇼츠 전/다음 순서로 넘긴다)
+    private final List<Video> list;   // 지금 화면에 보이는 목록 (전/다음·자동 재생 순서로 넘긴다)
 
     CategoryVideoViewHolder(@NonNull ItemCategoryVideoBinding itemBinding,
                             CategoryVideoAdapter.OnMoreClickListener moreListener,
@@ -34,11 +34,11 @@ class CategoryVideoViewHolder extends RecyclerView.ViewHolder {
         this.list = list;
     }
 
-    // 목록 안의 쇼츠 ID만 순서대로 (영상 상세의 ‹ › 버튼·자동 재생에 쓴다)
-    private ArrayList<String> shortsQueue() {
+    // 목록 안에서 누른 영상과 같은 종류(쇼츠끼리, 롱폼끼리) ID만 순서대로 (영상 상세의 ‹ › 버튼·자동 재생에 쓴다)
+    private ArrayList<String> playQueue(boolean shorts) {
         ArrayList<String> ids = new ArrayList<>();
         for (Video v : list) {
-            if (v.isShorts() && v.getVideoId() != null) ids.add(v.getVideoId());
+            if (v.isShorts() == shorts && v.getVideoId() != null) ids.add(v.getVideoId());
         }
         return ids;
     }
@@ -67,9 +67,7 @@ class CategoryVideoViewHolder extends RecyclerView.ViewHolder {
         itemBinding.getRoot().setOnClickListener(v -> {
             Intent intent = new Intent(v.getContext(), VideoDetailActivity.class);
             intent.putExtra(VideoDetailActivity.EXTRA_VIDEO_ID, video.getVideoId());
-            if (video.isShorts()) {
-                intent.putStringArrayListExtra(VideoDetailActivity.EXTRA_SHORTS_QUEUE, shortsQueue());
-            }
+            intent.putStringArrayListExtra(VideoDetailActivity.EXTRA_PLAY_QUEUE, playQueue(video.isShorts()));
             v.getContext().startActivity(intent);
         });
         // ⋮ → 관심 없음 메뉴 (리스너가 없으면 숨김)

@@ -99,10 +99,16 @@ public class Video {
         this.vertical = vertical;
     }
 
-    // 쇼츠(세로 영상)인지. 플레이어 크기를 모르면(예전 저장본) 1분 이하인지로 짐작한다
+    // 쇼츠인지: 세로 영상이면서 3분 이하. 3분 넘는 세로 영상은 롱폼으로 본다
+    // (영상 상세에서는 세로 플레이어·세로 전체화면은 그대로). 길이를 모르면(0) 세로 여부만으로.
+    // 플레이어 크기를 모르면(예전 저장본) 1분 이하인지로 짐작한다
+    public static final long SHORTS_MAX_SECONDS = 180;
+
     @com.google.firebase.firestore.Exclude
     public boolean isShorts() {
-        if (vertical != null) return vertical;
+        if (vertical != null) {
+            return vertical && (durationSeconds <= 0 || durationSeconds <= SHORTS_MAX_SECONDS);
+        }
         return durationSeconds > 0 && durationSeconds <= 60;
     }
 

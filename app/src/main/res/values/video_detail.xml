@@ -10,9 +10,9 @@
     <string name="video_detail_share_my_rating">내 평가 공유하기</string>
     <string name="video_detail_browse_app">Viewit 둘러보기</string>
     <string name="video_detail_pip_unsupported">이 기기에서는 작은 창으로 볼 수 없어요</string>
-    <!-- 쇼츠 전/다음, 자동 재생 -->
-    <string name="video_detail_shorts_previous">이전 쇼츠</string>
-    <string name="video_detail_shorts_next">다음 쇼츠</string>
+    <!-- 전/다음 영상, 자동 재생 -->
+    <string name="video_detail_shorts_previous">이전 영상</string>
+    <string name="video_detail_shorts_next">다음 영상</string>
     <string name="video_detail_shorts_autoplay">자동 재생</string>
     <!-- 구독자 123만명 · 조회수 45만회 -->
     <string name="video_detail_channel_meta">%1$s · %2$s</string>

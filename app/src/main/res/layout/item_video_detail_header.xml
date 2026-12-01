@@ -129,18 +129,20 @@
         android:text="@string/video_detail_rating_retry"
         android:visibility="gone" />
 
+    <!-- 내 평가 입력: 좌우 여백을 넉넉히(24dp) -->
     <com.example.viewit.ui.common.RatingPanelView
         android:id="@+id/rating_panel"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:padding="@dimen/screen_padding" />
+        android:paddingHorizontal="@dimen/space_xl"
+        android:paddingVertical="@dimen/screen_padding" />
 
     <LinearLayout
         android:id="@+id/my_rating_delete_area"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingHorizontal="@dimen/screen_padding"
+        android:paddingHorizontal="@dimen/space_xl"
         android:paddingBottom="@dimen/screen_padding"
         android:visibility="gone">
 
@@ -182,14 +184,18 @@
         android:id="@+id/public_rating_status"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:padding="@dimen/screen_padding"
+        android:paddingHorizontal="@dimen/space_xl"
+        android:paddingVertical="@dimen/screen_padding"
         android:text="@string/video_detail_public_idle"
         android:textAppearance="@style/TextAppearance.Viewit.Body.Secondary" />
 
+    <!-- "전체 평가" 통계: 내 평가 칸과 같은 좌우 여백(24dp) -->
     <com.example.viewit.ui.common.RatingStatisticsView
         android:id="@+id/public_rating_statistics"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:paddingHorizontal="@dimen/space_xl"
+        android:paddingVertical="@dimen/screen_padding"
         android:visibility="gone" />
 
     <View

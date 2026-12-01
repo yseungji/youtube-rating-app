@@ -11,6 +11,7 @@ import androidx.annotation.Nullable;
 import androidx.lifecycle.LifecycleOwner;
 
 import com.example.viewit.R;
+import com.example.viewit.data.WatchPositionStore;
 import com.example.viewit.databinding.ViewVideoPlayerBinding;
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants;
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer;
@@ -47,6 +48,9 @@ public class VideoPlayerView extends FrameLayout {
     private boolean initialized;
     private boolean playbackNotified;
     private boolean playing;   // 지금 재생 중인지 (영상 상세에서 홈으로 나갈 때 화면 속 화면으로 띄울지)
+    // 이어보기: 지금 위치·전체 길이(초). 일시정지·끝·화면을 떠날 때 WatchPositionStore에 저장한다
+    private float currentSecond;
+    private float durationSecond;
     @Nullable
     private OnPlaybackStartedListener playbackStartedListener;
     @Nullable
@@ -126,7 +130,18 @@ public class VideoPlayerView extends FrameLayout {
         binding.playerYoutube.initialize(new AbstractYouTubePlayerListener() {
             @Override
             public void onReady(@NonNull YouTubePlayer player) {
-                player.cueVideo(videoId, 0f);
+                // 전에 보던 위치가 있으면 거기서부터 (없으면 0초)
+                player.cueVideo(videoId, WatchPositionStore.get(getContext(), videoId));
+            }
+
+            @Override
+            public void onCurrentSecond(@NonNull YouTubePlayer player, float second) {
+                currentSecond = second;
+            }
+
+            @Override
+            public void onVideoDuration(@NonNull YouTubePlayer player, float duration) {
+                durationSecond = duration;
             }
 
             @Override
@@ -134,6 +149,11 @@ public class VideoPlayerView extends FrameLayout {
                                       @NonNull PlayerConstants.PlayerState state) {
                 playing = state == PlayerConstants.PlayerState.PLAYING
                         || state == PlayerConstants.PlayerState.BUFFERING;
+                if (state == PlayerConstants.PlayerState.PAUSED) {
+                    saveWatchPosition();
+                } else if (state == PlayerConstants.PlayerState.ENDED && videoId != null) {
+                    WatchPositionStore.clear(getContext(), videoId);   // 끝까지 봤으면 다음엔 처음부터
+                }
                 if (state == PlayerConstants.PlayerState.PLAYING) {
                     notifyPlaybackStarted();
                 }
@@ -159,6 +179,13 @@ public class VideoPlayerView extends FrameLayout {
 
     public boolean isPlaying() {
         return playing;
+    }
+
+    // 지금 본 위치를 저장한다 (영상 상세가 화면을 떠날 때도 부른다)
+    public void saveWatchPosition() {
+        if (videoId != null && currentSecond > 0) {
+            WatchPositionStore.save(getContext(), videoId, currentSecond, durationSecond);
+        }
     }
 
     // 가로 전체화면 여부에 맞춰 내부 YouTubePlayerView 높이를 화면 가득(matchParent) / 16:9(wrapContent)로 전환한다.

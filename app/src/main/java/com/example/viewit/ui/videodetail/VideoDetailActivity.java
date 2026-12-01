@@ -1298,6 +1298,16 @@ public class VideoDetailActivity extends AppCompatActivity {
         restoredRatingDraft = null;
     }
 
+    // 화면을 떠날 때(홈, 다른 화면, 닫기) 본 위치를 저장해 다음에 이어서 재생한다.
+    // 작은 창(화면 속 화면)으로 계속 볼 때는 onStop에서 저장된다
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (binding != null) {
+            binding.videoPlayer.saveWatchPosition();
+        }
+    }
+
     @Override
     protected void onDestroy() {
         Log.d(TAG, "onDestroy: changingConfigurations=" + isChangingConfigurations()

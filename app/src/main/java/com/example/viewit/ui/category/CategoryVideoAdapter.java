@@ -15,6 +15,7 @@ import com.example.viewit.ui.common.RatingFormat;
 import com.example.viewit.ui.common.ThumbnailLoader;
 import com.example.viewit.ui.videodetail.VideoDetailActivity;
 
+import java.util.ArrayList;
 import java.util.List;
 
 // 카테고리 목록의 영상 한 줄(item_category_video.xml)을 맡는 ViewHolder
@@ -22,12 +23,24 @@ class CategoryVideoViewHolder extends RecyclerView.ViewHolder {
 
     private final ItemCategoryVideoBinding itemBinding;
     private final CategoryVideoAdapter.OnMoreClickListener moreListener;
+    private final List<Video> list;   // 지금 화면에 보이는 목록 (쇼츠 전/다음 순서로 넘긴다)
 
     CategoryVideoViewHolder(@NonNull ItemCategoryVideoBinding itemBinding,
-                            CategoryVideoAdapter.OnMoreClickListener moreListener) {
+                            CategoryVideoAdapter.OnMoreClickListener moreListener,
+                            List<Video> list) {
         super(itemBinding.getRoot());
         this.itemBinding = itemBinding;
         this.moreListener = moreListener;
+        this.list = list;
+    }
+
+    // 목록 안의 쇼츠 ID만 순서대로 (영상 상세의 ‹ › 버튼·자동 재생에 쓴다)
+    private ArrayList<String> shortsQueue() {
+        ArrayList<String> ids = new ArrayList<>();
+        for (Video v : list) {
+            if (v.isShorts() && v.getVideoId() != null) ids.add(v.getVideoId());
+        }
+        return ids;
     }
 
     // 영상 하나의 내용을 한 줄에 채운다
@@ -54,6 +67,9 @@ class CategoryVideoViewHolder extends RecyclerView.ViewHolder {
         itemBinding.getRoot().setOnClickListener(v -> {
             Intent intent = new Intent(v.getContext(), VideoDetailActivity.class);
             intent.putExtra(VideoDetailActivity.EXTRA_VIDEO_ID, video.getVideoId());
+            if (video.isShorts()) {
+                intent.putStringArrayListExtra(VideoDetailActivity.EXTRA_SHORTS_QUEUE, shortsQueue());
+            }
             v.getContext().startActivity(intent);
         });
         // ⋮ → 관심 없음 메뉴 (리스너가 없으면 숨김)
@@ -90,7 +106,7 @@ public class CategoryVideoAdapter extends RecyclerView.Adapter<CategoryVideoView
     @Override
     public CategoryVideoViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
         ItemCategoryVideoBinding itemCategoryVideoBinding = ItemCategoryVideoBinding.inflate(LayoutInflater.from(parent.getContext()),parent, false);
-        return new CategoryVideoViewHolder(itemCategoryVideoBinding, moreListener);
+        return new CategoryVideoViewHolder(itemCategoryVideoBinding, moreListener, videos);
     }
 
     @Override

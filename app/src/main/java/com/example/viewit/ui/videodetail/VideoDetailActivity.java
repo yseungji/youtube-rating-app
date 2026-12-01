@@ -4,6 +4,7 @@ import static android.widget.Toast.LENGTH_SHORT;
 
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import androidx.annotation.Nullable;
 import com.example.viewit.ui.common.CategoryNames;
 import com.example.viewit.data.youtube.ChannelInfo;
@@ -97,6 +98,12 @@ public class VideoDetailActivity extends AppCompatActivity {
     public static final String EXTRA_VIDEO_ID = "videoId";
     public static final String EXTRA_CATEGORY_ID = "categoryId";
     public static final String EXTRA_RATING_CHANGED = "ratingChanged";
+    // 목록에서 쇼츠로 들어올 때: 그 목록의 쇼츠 ID들 (‹ › 버튼·자동 재생 순서)
+    public static final String EXTRA_SHORTS_QUEUE = "shortsQueue";
+    // true면 열자마자 재생 (자동 재생으로 다음 쇼츠를 열 때)
+    public static final String EXTRA_AUTOPLAY = "autoplay";
+    private static final String PREFS_PLAYER = "player_prefs";
+    private static final String PREF_SHORTS_AUTOPLAY = "shorts_autoplay";
     private static final String STATE_RATING_CHANGED = "detail.ratingChanged";
     private static final String STATE_RATING_DRAFT = "detail.ratingDraft";
     private static final String STATE_CATEGORY_ID = "detail.categoryId";
@@ -124,6 +131,9 @@ public class VideoDetailActivity extends AppCompatActivity {
     private boolean fullscreenMode;
     private boolean shortsVideo;            // 세로 영상(쇼츠)이면 플레이어·전체화면·작은 창을 세로로
     private boolean browseAfterPip;         // "Viewit 둘러보기"로 작은 창이 되면 앱 메인으로
+    @Nullable
+    private ArrayList<String> shortsQueue;  // 쇼츠 전/다음 순서. 목록 없이 들어오면 null (버튼 숨김)
+    private int shortsIndex = -1;           // shortsQueue 안에서 지금 영상의 위치
     private String subscribersText = "";    // 채널 카드 둘째 줄
     private String viewsText = "";
     // 작은 창으로 떠 있는 상세 화면 (다른 영상을 열면 닫아서 플레이어가 둘 돌지 않게)
@@ -270,7 +280,8 @@ public class VideoDetailActivity extends AppCompatActivity {
             }
         });
         setupPlayerFullscreen();
-        binding.videoPlayer.load(this, videoId);
+        setupShortsNavigation();
+        binding.videoPlayer.load(this, videoId, getIntent().getBooleanExtra(EXTRA_AUTOPLAY, false));
         // 가로 상태로 진입했을 때도 즉시 전체화면 레이아웃을 적용한다.
         applyFullscreenForOrientation(getResources().getConfiguration().orientation);
         loadVideoInfo();
@@ -1155,6 +1166,7 @@ public class VideoDetailActivity extends AppCompatActivity {
             params.height = ViewGroup.LayoutParams.MATCH_PARENT;
             binding.videoPlayer.setLayoutParams(params);
             binding.videoPlayer.setFullscreen(true);
+            updateShortsNavigation();   // 작은 창에서는 ‹ › 숨김
         } else {
             applyFullscreenForOrientation(getResources().getConfiguration().orientation);
         }
@@ -1226,10 +1238,63 @@ public class VideoDetailActivity extends AppCompatActivity {
         });
     }
 
-    // 세로 영상 플레이어 높이: 화면 너비의 16/9, 단 화면 높이의 60%까지
+    // 세로 영상 플레이어 높이: 화면 너비의 16/9, 단 화면 높이의 45%까지 (아래 평가·댓글이 넉넉히 보이게)
     private int shortsPlayerHeight() {
         android.util.DisplayMetrics m = getResources().getDisplayMetrics();
-        return Math.min(Math.round(m.widthPixels * 16f / 9f), Math.round(m.heightPixels * 0.6f));
+        return Math.min(Math.round(m.widthPixels * 16f / 9f), Math.round(m.heightPixels * 0.45f));
+    }
+
+    // ---------- 쇼츠 전/다음·자동 재생 ----------
+
+    private void setupShortsNavigation() {
+        ArrayList<String> queue = getIntent().getStringArrayListExtra(EXTRA_SHORTS_QUEUE);
+        int index = queue == null ? -1 : queue.indexOf(videoId);
+        if (index >= 0) {
+            shortsQueue = queue;
+            shortsIndex = index;
+        }
+        binding.videoShortsPrevious.setOnClickListener(v -> openShorts(shortsIndex - 1, false));
+        binding.videoShortsNext.setOnClickListener(v -> openShorts(shortsIndex + 1, false));
+        binding.videoShortsAutoplay.setChecked(shortsAutoplayPrefs().getBoolean(PREF_SHORTS_AUTOPLAY, false));
+        binding.videoShortsAutoplay.setOnCheckedChangeListener((button, checked) ->
+                shortsAutoplayPrefs().edit().putBoolean(PREF_SHORTS_AUTOPLAY, checked).apply());
+        // 쇼츠가 끝나면, 자동 재생이 켜져 있고 화면을 보고 있을 때만 다음 쇼츠로 (작은 창에서는 그대로 멈춤)
+        binding.videoPlayer.setOnPlaybackEndedListener(() -> {
+            if (binding.videoShortsAutoplay.isChecked() && hasShorts(shortsIndex + 1)
+                    && !isInPictureInPictureMode()
+                    && getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
+                openShorts(shortsIndex + 1, true);
+            }
+        });
+    }
+
+    private SharedPreferences shortsAutoplayPrefs() {
+        return getSharedPreferences(PREFS_PLAYER, MODE_PRIVATE);
+    }
+
+    private boolean hasShorts(int index) {
+        return shortsQueue != null && index >= 0 && index < shortsQueue.size();
+    }
+
+    // 같은 쇼츠 목록을 들고 그 영상의 상세를 새로 연다. 지금 화면은 닫아서 뒤로 가기는 원래 목록으로
+    private void openShorts(int index, boolean autoplay) {
+        if (!hasShorts(index)) return;
+        binding.videoPlayer.saveWatchPosition();
+        Intent next = new Intent(this, VideoDetailActivity.class);
+        next.putExtra(EXTRA_VIDEO_ID, shortsQueue.get(index));
+        next.putStringArrayListExtra(EXTRA_SHORTS_QUEUE, shortsQueue);
+        next.putExtra(EXTRA_AUTOPLAY, autoplay);
+        startActivity(next);
+        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+        finish();
+    }
+
+    // ‹ › 버튼과 자동 재생 스위치: 쇼츠이고 목록이 있고, 전체화면·작은 창이 아닐 때만
+    private void updateShortsNavigation() {
+        boolean show = shortsVideo && shortsQueue != null && !fullscreenMode && !isInPictureInPictureMode();
+        binding.videoShortsPrevious.setVisibility(show && hasShorts(shortsIndex - 1) ? View.VISIBLE : View.GONE);
+        binding.videoShortsNext.setVisibility(show && hasShorts(shortsIndex + 1) ? View.VISIBLE : View.GONE);
+        binding.videoShortsAutoplay.setVisibility(show && hasShorts(shortsIndex + 1) ? View.VISIBLE : View.GONE);
     }
 
     // 조회수·해시태그 한 줄 보여 주기 (빈 문자열이면 숨김)
@@ -1361,6 +1426,7 @@ public class VideoDetailActivity extends AppCompatActivity {
         }
         binding.videoPlayer.setLayoutParams(playerParams);
         binding.videoPlayer.setFullscreen(landscape || shortsVideo);
+        updateShortsNavigation();
 
         binding.getRoot().setBackgroundColor(ContextCompat.getColor(
                 this, landscape ? R.color.accent_deep : R.color.bg_surface));

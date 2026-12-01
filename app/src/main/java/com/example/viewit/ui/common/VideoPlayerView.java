@@ -35,6 +35,11 @@ public class VideoPlayerView extends FrameLayout {
         void onPlaybackStarted(@NonNull String videoId);
     }
 
+    // 영상을 끝까지 봤을 때 알린다 (쇼츠 자동 재생: 다음 쇼츠로 넘어가기)
+    public interface OnPlaybackEndedListener {
+        void onPlaybackEnded();
+    }
+
     // 플레이어의 전체화면 버튼을 눌렀을 때 / 전체화면에서 나왔을 때 알린다 (장주원).
     // 전체화면 중에는 영상이 fullscreenView로 옮겨 가므로, 받는 쪽이 화면 가득한 곳에 붙여 줘야 보인다.
     public interface OnFullscreenListener {
@@ -55,6 +60,8 @@ public class VideoPlayerView extends FrameLayout {
     private OnPlaybackStartedListener playbackStartedListener;
     @Nullable
     private OnFullscreenListener fullscreenListener;
+    @Nullable
+    private OnPlaybackEndedListener playbackEndedListener;
     // 전체화면 중일 때만 값이 있다. 부르면 플레이어가 전체화면을 끝내고 onExitFullscreen이 온다
     @Nullable
     private Function0<Unit> exitFullscreenAction;
@@ -85,6 +92,10 @@ public class VideoPlayerView extends FrameLayout {
         this.fullscreenListener = listener;
     }
 
+    public void setOnPlaybackEndedListener(@Nullable OnPlaybackEndedListener listener) {
+        this.playbackEndedListener = listener;
+    }
+
     // 전체화면 중이면 끝내고 true. 전체화면이 아니면 아무것도 안 하고 false (뒤로 가기 처리용)
     public boolean exitFullscreen() {
         if (exitFullscreenAction == null) {
@@ -97,6 +108,11 @@ public class VideoPlayerView extends FrameLayout {
     // 영상을 재생 대기 상태로 준비한다(자동 재생 안 함). 한 화면에서 한 번만 부른다.
     // owner의 수명에 맞춰 화면이 멈추면 일시정지, 화면이 끝나면 플레이어를 정리한다.
     public void load(@NonNull LifecycleOwner owner, @NonNull String videoId) {
+        load(owner, videoId, false);
+    }
+
+    // autoplay가 true면 준비되자마자 재생한다 (쇼츠 자동 재생으로 다음 영상을 열 때)
+    public void load(@NonNull LifecycleOwner owner, @NonNull String videoId, boolean autoplay) {
         if (initialized) {
             return;
         }
@@ -131,7 +147,12 @@ public class VideoPlayerView extends FrameLayout {
             @Override
             public void onReady(@NonNull YouTubePlayer player) {
                 // 전에 보던 위치가 있으면 거기서부터 (없으면 0초)
-                player.cueVideo(videoId, WatchPositionStore.get(getContext(), videoId));
+                float start = WatchPositionStore.get(getContext(), videoId);
+                if (autoplay) {
+                    player.loadVideo(videoId, start);
+                } else {
+                    player.cueVideo(videoId, start);
+                }
             }
 
             @Override
@@ -153,6 +174,9 @@ public class VideoPlayerView extends FrameLayout {
                     saveWatchPosition();
                 } else if (state == PlayerConstants.PlayerState.ENDED && videoId != null) {
                     WatchPositionStore.clear(getContext(), videoId);   // 끝까지 봤으면 다음엔 처음부터
+                    if (playbackEndedListener != null) {
+                        playbackEndedListener.onPlaybackEnded();
+                    }
                 }
                 if (state == PlayerConstants.PlayerState.PLAYING) {
                     notifyPlaybackStarted();

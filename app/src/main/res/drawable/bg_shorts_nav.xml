@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 쇼츠 전/다음 버튼 배경: 영상 위에서도 보이는 반투명 검정 원 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <solid android:color="#73000000" />
+</shape>

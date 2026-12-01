@@ -102,7 +102,8 @@ public class VideoDetailScrollTest {
             rating.setUserId("test-user");
             rating.setScore(5);
             rating.setComment("테스트 평가 " + (position + 1));
-            holder.bind(rating);
+            // 좋아요·댓글 0개, 나중에 보기 안 함, 버튼 동작 없음 (스크롤만 확인)
+            holder.bind("test-rating-" + position, rating, 0, false, 0, false, null);
         }
 
         @Override

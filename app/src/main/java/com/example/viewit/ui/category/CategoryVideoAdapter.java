@@ -21,10 +21,13 @@ import java.util.List;
 class CategoryVideoViewHolder extends RecyclerView.ViewHolder {
 
     private final ItemCategoryVideoBinding itemBinding;
+    private final CategoryVideoAdapter.OnMoreClickListener moreListener;
 
-    CategoryVideoViewHolder(@NonNull ItemCategoryVideoBinding itemBinding) {
+    CategoryVideoViewHolder(@NonNull ItemCategoryVideoBinding itemBinding,
+                            CategoryVideoAdapter.OnMoreClickListener moreListener) {
         super(itemBinding.getRoot());
         this.itemBinding = itemBinding;
+        this.moreListener = moreListener;
     }
 
     // 영상 하나의 내용을 한 줄에 채운다
@@ -35,36 +38,59 @@ class CategoryVideoViewHolder extends RecyclerView.ViewHolder {
         itemBinding.categoryVideoChannel.setText(video.getChannelTitle());
         //평가의 유무에 따라 출력 메세지를 다르게 했다.
         long count = video.getPublicRatingCount();
+        android.content.Context context = itemBinding.getRoot().getContext();
         if (count > 0) {
             String average = RatingFormat.averageText(video.getRatingAverage(), count);
-            itemBinding.categoryVideoRating.setText(
-                itemBinding.getRoot().getContext().getString(R.string.category_rating, average, count));
+            itemBinding.categoryVideoRating.setText(context.getString(R.string.category_rating, average, count));
+            itemBinding.categoryVideoRating.setBackgroundResource(R.drawable.bg_rating_pill);
+            itemBinding.categoryVideoRating.setTextColor(androidx.core.content.ContextCompat.getColor(context, R.color.brand_orange));
         } else {
             itemBinding.categoryVideoRating.setText(R.string.category_no_rating);
+            itemBinding.categoryVideoRating.setBackgroundResource(R.drawable.bg_rating_pill_empty);
+            itemBinding.categoryVideoRating.setTextColor(androidx.core.content.ContextCompat.getColor(context, R.color.text_secondary));
         }
+        itemBinding.categoryVideoShorts.setVisibility(video.isShorts() ? android.view.View.VISIBLE : android.view.View.GONE);
         //카테고리 fragement에서 영상 상세로 넘어갈 수 있다
         itemBinding.getRoot().setOnClickListener(v -> {
             Intent intent = new Intent(v.getContext(), VideoDetailActivity.class);
             intent.putExtra(VideoDetailActivity.EXTRA_VIDEO_ID, video.getVideoId());
             v.getContext().startActivity(intent);
         });
+        // ⋮ → 관심 없음 메뉴 (리스너가 없으면 숨김)
+        if (moreListener == null) {
+            itemBinding.categoryVideoMore.setVisibility(android.view.View.GONE);
+        } else {
+            itemBinding.categoryVideoMore.setVisibility(android.view.View.VISIBLE);
+            itemBinding.categoryVideoMore.setOnClickListener(v -> moreListener.onMoreClick(v, video));
+        }
     }
 }
 
 // 카테고리 영상 목록 어댑터
 public class CategoryVideoAdapter extends RecyclerView.Adapter<CategoryVideoViewHolder> {
 
+    // ⋮를 눌렀을 때 (anchor = 메뉴를 띄울 버튼)
+    public interface OnMoreClickListener {
+        void onMoreClick(android.view.View anchor, Video video);
+    }
+
     private final List<Video> videos;
+    private final OnMoreClickListener moreListener;
 
     public CategoryVideoAdapter(List<Video> videos) {
+        this(videos, null);
+    }
+
+    public CategoryVideoAdapter(List<Video> videos, OnMoreClickListener moreListener) {
         this.videos = videos;
+        this.moreListener = moreListener;
     }
 
     @NonNull
     @Override
     public CategoryVideoViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
         ItemCategoryVideoBinding itemCategoryVideoBinding = ItemCategoryVideoBinding.inflate(LayoutInflater.from(parent.getContext()),parent, false);
-        return new CategoryVideoViewHolder(itemCategoryVideoBinding);
+        return new CategoryVideoViewHolder(itemCategoryVideoBinding, moreListener);
     }
 
     @Override

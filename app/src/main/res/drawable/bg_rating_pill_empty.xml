@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 카테고리 목록 별점 배지 (아직 평가 없음): 회색 알약 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/action_soft" />
+    <corners android:radius="999dp" />
+</shape>

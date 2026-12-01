@@ -60,8 +60,11 @@ public final class YouTubeApi {
     private static final String REVOKE_URL = "https://oauth2.googleapis.com/revoke";
     // 필요한 필드만 받아 응답 크기를 줄인다. 사용량(1유닛)은 같다
     private static final String VIDEO_FIELDS =
-            "items(id,snippet(title,channelId,channelTitle,categoryId,publishedAt,thumbnails),contentDetails/duration)";
+            "items(id,snippet(title,channelId,channelTitle,categoryId,publishedAt,thumbnails),contentDetails/duration,"
+            + "player(embedWidth,embedHeight))";
     private static final int MAX_IDS_PER_REQUEST = 50;
+    // player 크기를 받으려면 maxHeight가 있어야 한다. 크기 비율로 세로 영상(쇼츠)을 가린다 (사용량은 그대로 1유닛)
+    private static final String PLAYER_PROBE_HEIGHT = "640";
     private static final String POPULAR_REGION = "KR";
     private static final int POPULAR_MAX_RESULTS = 30;
     private static final int SEARCH_MAX_RESULTS = 50; // search.list 한 번의 최대치. 개수와 상관없이 100유닛
@@ -78,6 +81,7 @@ public final class YouTubeApi {
     private final Map<String, VideoExtras> extrasCache = new ConcurrentHashMap<>();
     // 프로필 성향 탭 선호 태그용: 영상 ID → 업로더가 쓴 #해시태그. 앱이 켜져 있는 동안만
     private final Map<String, List<String>> hashtagCache = new ConcurrentHashMap<>();
+    private final Map<String, ChannelInfo> channelCache = new ConcurrentHashMap<>();
     private static final int HASHTAGS_PER_VIDEO = 10;
 
     private YouTubeApi(String apiKey) {
@@ -185,6 +189,50 @@ public final class YouTubeApi {
         });
     }
 
+    // 채널 사진·구독자 수 (영상 상세 채널 줄). 요청 1번 = 1유닛, 앱이 켜져 있는 동안 같은 채널은 다시 받지 않는다
+    public void fetchChannel(@NonNull String channelId, @NonNull Callback<ChannelInfo> callback) {
+        ChannelInfo cached = channelCache.get(channelId);
+        if (cached != null) {
+            callback.onSuccess(cached);
+            return;
+        }
+        executor.execute(() -> {
+            try {
+                requireApiKey();
+                String url = Uri.parse(CHANNELS_URL).buildUpon()
+                        .appendQueryParameter("part", "snippet,statistics")
+                        .appendQueryParameter("id", channelId)
+                        .appendQueryParameter("fields",
+                                "items(snippet/thumbnails/default/url,statistics(subscriberCount,hiddenSubscriberCount))")
+                        .appendQueryParameter("key", apiKey)
+                        .build()
+                        .toString();
+                JSONArray items = get(url).optJSONArray("items");
+                JSONObject item = items == null ? null : items.optJSONObject(0);
+                if (item == null) {
+                    throw new YouTubeException(YouTubeException.Reason.NOT_FOUND, "채널을 찾을 수 없습니다: " + channelId);
+                }
+                JSONObject snippet = item.optJSONObject("snippet");
+                JSONObject thumbnails = snippet == null ? null : snippet.optJSONObject("thumbnails");
+                JSONObject small = thumbnails == null ? null : thumbnails.optJSONObject("default");
+                JSONObject stats = item.optJSONObject("statistics");
+                long subscribers = ChannelInfo.HIDDEN;
+                if (stats != null && !stats.optBoolean("hiddenSubscriberCount", false) && stats.has("subscriberCount")) {
+                    try {
+                        subscribers = Long.parseLong(stats.optString("subscriberCount"));
+                    } catch (NumberFormatException ignored) {
+                        subscribers = ChannelInfo.HIDDEN;
+                    }
+                }
+                ChannelInfo info = new ChannelInfo(small == null ? null : small.optString("url"), subscribers);
+                channelCache.put(channelId, info);
+                mainHandler.post(() -> callback.onSuccess(info));
+            } catch (YouTubeException e) {
+                mainHandler.post(() -> callback.onError(e));
+            }
+        });
+    }
+
     private VideoExtras fetchVideoExtrasBlocking(String videoId) throws YouTubeException {
         requireApiKey();
         String url = Uri.parse(VIDEOS_URL).buildUpon()
@@ -245,7 +293,8 @@ public final class YouTubeApi {
             throws YouTubeException {
         requireApiKey();
         Uri.Builder url = Uri.parse(VIDEOS_URL).buildUpon()
-                .appendQueryParameter("part", "snippet,contentDetails")
+                .appendQueryParameter("part", "snippet,contentDetails,player")
+                .appendQueryParameter("maxHeight", PLAYER_PROBE_HEIGHT)
                 .appendQueryParameter("chart", "mostPopular")
                 .appendQueryParameter("regionCode", POPULAR_REGION)
                 .appendQueryParameter("maxResults", String.valueOf(POPULAR_MAX_RESULTS))
@@ -342,7 +391,8 @@ public final class YouTubeApi {
         executor.execute(() -> {
             try {
                 String url = Uri.parse(VIDEOS_URL).buildUpon()
-                        .appendQueryParameter("part", "snippet,contentDetails")
+                        .appendQueryParameter("part", "snippet,contentDetails,player")
+                .appendQueryParameter("maxHeight", PLAYER_PROBE_HEIGHT)
                         .appendQueryParameter("myRating", "like")
                         .appendQueryParameter("maxResults", String.valueOf(YouTubeLimits.LIKED_VIDEOS))
                         .appendQueryParameter("fields", VIDEO_FIELDS)
@@ -514,7 +564,8 @@ public final class YouTubeApi {
 
         // 4) 영상 제목·채널·썸네일·길이. 50개까지 1유닛
         String videosUrl = Uri.parse(VIDEOS_URL).buildUpon()
-                .appendQueryParameter("part", "snippet,contentDetails")
+                .appendQueryParameter("part", "snippet,contentDetails,player")
+                .appendQueryParameter("maxHeight", PLAYER_PROBE_HEIGHT)
                 .appendQueryParameter("id", TextUtils.join(",", videoIds))
                 .appendQueryParameter("fields", VIDEO_FIELDS)
                 .build()
@@ -574,7 +625,8 @@ public final class YouTubeApi {
         for (int start = 0; start < videoIds.size(); start += MAX_IDS_PER_REQUEST) {
             List<String> chunk = videoIds.subList(start, Math.min(start + MAX_IDS_PER_REQUEST, videoIds.size()));
             String url = Uri.parse(VIDEOS_URL).buildUpon()
-                    .appendQueryParameter("part", "snippet,contentDetails")
+                    .appendQueryParameter("part", "snippet,contentDetails,player")
+                .appendQueryParameter("maxHeight", PLAYER_PROBE_HEIGHT)
                     .appendQueryParameter("id", TextUtils.join(",", chunk))
                     .appendQueryParameter("fields", VIDEO_FIELDS)
                     .appendQueryParameter("key", apiKey)

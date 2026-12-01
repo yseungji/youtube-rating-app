@@ -29,6 +29,7 @@ import androidx.core.view.WindowInsetsCompat;
 
 import com.example.viewit.data.AccountRepository;
 import com.example.viewit.data.BlockRepository;
+import com.example.viewit.data.HiddenContentRepository;
 import com.example.viewit.data.youtube.YouTubeAccountRepository;
 import com.example.viewit.databinding.ActivitySettingsBinding;
 import com.example.viewit.databinding.ViewSettingsRowBinding;
@@ -52,6 +53,7 @@ public class SettingsActivity extends AppCompatActivity {
 
     // ---------- YouTube 계정 연동 ----------
     private final YouTubeAccountRepository youtubeAccount = new YouTubeAccountRepository();
+    private final HiddenContentRepository hiddenRepository = new HiddenContentRepository();
     private final BlockRepository blockRepository = new BlockRepository();   // 차단한 사용자 수 (6.3)
     private boolean youtubeConnected;   // 지금 연동되어 있는지 (화면 열 때 Firestore에서 읽음)
 
@@ -117,6 +119,42 @@ public class SettingsActivity extends AppCompatActivity {
         super.onResume();
         loadBlockedCount();
         showNotificationState();   // 휴대폰 설정에서 알림을 바꾸고 돌아왔을 수 있음
+    }
+
+    // ---------- 관심 없음 목록 ----------
+
+    // 숨긴 채널·동영상을 체크 목록으로 보여 주고, 체크를 푼 것은 다시 보이게 한다
+    private void showHiddenDialog() {
+        hiddenRepository.ensureLoaded().addOnCompleteListener(task -> {
+            if (isFinishing()) return;
+            java.util.List<HiddenContentRepository.Item> items = HiddenContentRepository.items();
+            if (items.isEmpty()) {
+                new AlertDialog.Builder(this)
+                    .setTitle(R.string.hidden_dialog_title)
+                    .setMessage(R.string.hidden_dialog_empty)
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show();
+                return;
+            }
+            String[] labels = new String[items.size()];
+            boolean[] checked = new boolean[items.size()];
+            for (int i = 0; i < items.size(); i++) {
+                HiddenContentRepository.Item item = items.get(i);
+                String title = item.title == null || item.title.isEmpty() ? item.id : item.title;
+                labels[i] = item.channel ? getString(R.string.hidden_item_channel, title) : title;
+                checked[i] = true;
+            }
+            new AlertDialog.Builder(this)
+                .setTitle(R.string.hidden_dialog_title)
+                .setMultiChoiceItems(labels, checked, (dialog, which, isChecked) -> checked[which] = isChecked)
+                .setPositiveButton(R.string.hidden_dialog_save, (dialog, which) -> {
+                    for (int i = 0; i < items.size(); i++) {
+                        if (!checked[i]) hiddenRepository.unhide(items.get(i).channel, items.get(i).id);
+                    }
+                })
+                .setNegativeButton(R.string.dialog_cancel, null)
+                .show();
+        });
     }
 
     // ---------- 알림 (내 평가에 좋아요·댓글) ----------
@@ -302,6 +340,9 @@ public class SettingsActivity extends AppCompatActivity {
             R.string.settings_notifications, R.string.settings_notifications_desc,
             getString(R.string.settings_notifications_off), true);
         binding.settingsNotifications.getRoot().setOnClickListener(v -> onNotificationRowClick());
+        bindRow(binding.settingsHidden, R.drawable.ic_block,
+            R.string.settings_hidden, R.string.settings_hidden_desc, null, true);
+        binding.settingsHidden.getRoot().setOnClickListener(v -> showHiddenDialog());
         bindRow(binding.settingsMyActivity, R.drawable.ic_heart_outline,
             R.string.settings_my_activity, R.string.settings_my_activity_desc, null, true);
         bindRow(binding.settingsVisibility, R.drawable.ic_lock_outline,

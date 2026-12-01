@@ -87,6 +87,13 @@
                 android:id="@+id/settings_my_activity"
                 layout="@layout/view_settings_row" />
 
+            <View style="@style/Viewit.SettingsRowDivider" />
+
+            <!-- 관심 없음 목록 (카테고리 ⋮로 숨긴 동영상·채널 되돌리기) -->
+            <include
+                android:id="@+id/settings_hidden"
+                layout="@layout/view_settings_row" />
+
             <View style="@style/Viewit.SettingsSectionDivider" />
 
             <!-- 공개와 안전 -->

@@ -27,7 +27,23 @@
             android:contentDescription="@string/thumbnail_description"
             android:scaleType="centerCrop"
             android:src="@color/action_soft"
-            app:shapeAppearanceOverlay="@style/ShapeAppearance.Viewit.Thumbnail.Small" />
+            app:shapeAppearanceOverlay="@style/ShapeAppearance.Viewit.Thumbnail.Category" />
+
+        <!-- 쇼츠(세로 영상)면 왼쪽 위 배지 -->
+        <TextView
+            android:id="@+id/category_video_shorts"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|start"
+            android:layout_margin="@dimen/space_xs"
+            android:background="@drawable/bg_shorts_badge"
+            android:paddingHorizontal="6dp"
+            android:paddingVertical="1dp"
+            android:text="@string/category_shorts_badge"
+            android:textAppearance="@style/TextAppearance.Viewit.Caption"
+            android:textColor="@color/bg_surface"
+            android:textStyle="bold"
+            android:visibility="gone" />
 
         <TextView
             android:id="@+id/category_video_duration"
@@ -71,12 +87,25 @@
             android:textAppearance="@style/TextAppearance.Viewit.Meta"
             tools:text="요리하는 사람들" />
 
+        <!-- 별점 알약: 평가 있으면 연한 주황 + 주황 글씨, 없으면 회색 -->
         <TextView
             android:id="@+id/category_video_rating"
-            android:layout_width="match_parent"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
+            android:layout_marginTop="6dp"
+            android:paddingHorizontal="@dimen/space_s"
+            android:paddingVertical="2dp"
             android:textAppearance="@style/TextAppearance.Viewit.Meta"
+            android:textStyle="bold"
             tools:text="★ 4.0 · 평가 3개" />
     </LinearLayout>
+
+    <!-- ⋮ 관심 없음 (이 동영상 / 이 채널) -->
+    <Button
+        android:id="@+id/category_video_more"
+        style="@style/Widget.Viewit.IconButton"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:contentDescription="@string/hidden_menu_description"
+        app:icon="@drawable/ic_more_vert" />
 </LinearLayout>

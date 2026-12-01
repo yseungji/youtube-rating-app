@@ -35,7 +35,7 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create, update, delete: if isUser(uid);
 
-      // integrations, watchHistory, watchLater, blockedUsers, ratingReadStates, fcmTokens(푸시 토큰), subscriptions: 본인은 읽고 쓴다
+      // integrations, watchHistory, watchLater, blockedUsers, ratingReadStates, fcmTokens(푸시 토큰), subscriptions, hiddenVideos·hiddenChannels(관심 없음): 본인은 읽고 쓴다
       // 보관함(watchLater)·최근 본 영상(watchHistory)은 본인만 읽는다 (2026-11-29: 다른 사람 프로필에서 뺌)
       // (settings는 아래에서 따로: 공개 범위 값 검사 때문)
       match /{collection}/{docId} {
@@ -131,7 +131,7 @@ service cloud.firestore {
     // fetchedAt은 앱 시각이라 request.time과 비교하지 않는다.
     function videoFields() {
       return ['title', 'channelId', 'channelTitle', 'thumbnailUrl', 'categoryId',
-              'durationSeconds', 'publishedAt', 'fetchedAt',
+              'durationSeconds', 'publishedAt', 'fetchedAt', 'vertical',
               'publicRatingCount', 'ratingSum', 'ratingAverage', 'ratingDistribution', 'statsUpdatedAt'];
     }
 

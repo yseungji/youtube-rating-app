@@ -5,6 +5,12 @@
     <!-- 카테고리 칩. 괄호 안은 YouTube 카테고리 ID(fragment_category.xml의 android:tag) -->
     <string name="category_intro">관심 있는 주제를 골라보세요</string>
     <string name="category_search_description">탐색으로 가기</string>
+    <string name="category_recommended">추천</string>
+    <string name="category_recommended_empty">추천할 영상을 찾지 못했어요</string>
+    <string name="category_format_long">롱폼</string>
+    <string name="category_format_shorts">쇼츠</string>
+    <string name="category_shorts_empty">이 목록에는 쇼츠가 없어요</string>
+    <string name="category_shorts_badge">Shorts</string>
     <string name="category_all">전체</string>
     <string name="category_subscribed">구독 채널</string>         <!-- 구독 채널 새 영상 (YouTube 연동, 평가하기 탭에서 옮김) -->
     <string name="category_music">음악</string>                   <!-- 10 -->

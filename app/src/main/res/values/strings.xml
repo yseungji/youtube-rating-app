@@ -184,5 +184,20 @@
     <!-- 푸시 알림 채널 (설정 앱 → 알림에 보이는 이름) -->
     <string name="notification_channel_reactions">내 평가 반응</string>
     <string name="notification_channel_reactions_desc">내 평가에 좋아요나 댓글이 달리면 알려 줘요</string>
+    <!-- 관심 없음 (카테고리 ⋮, 설정) -->
+    <string name="hidden_menu_description">더보기</string>
+    <string name="hidden_video">이 동영상 관심 없음</string>
+    <string name="hidden_channel">이 채널 관심 없음</string>
+    <string name="hidden_video_done">이 동영상을 숨겼어요</string>
+    <string name="hidden_channel_done">이 채널의 동영상을 숨겼어요</string>
+    <string name="hidden_undo">실행 취소</string>
+    <string name="settings_hidden">관심 없음 목록</string>
+    <string name="settings_hidden_desc">숨긴 동영상·채널을 다시 보이게 해요</string>
+    <string name="hidden_dialog_title">관심 없음 목록</string>
+    <string name="hidden_dialog_message">체크를 풀면 다시 보여요</string>
+    <string name="hidden_dialog_empty">숨긴 동영상이나 채널이 없어요</string>
+    <string name="hidden_dialog_save">저장</string>
+    <!-- [채널] 감스트 -->
+    <string name="hidden_item_channel">[채널] %1$s</string>
 </resources>
 

@@ -61,6 +61,7 @@ public class TasteRepository {
         public int commonCount;                               // 나와 같이 평가한 영상 수 (내 프로필이면 0)
         public int matchPercent = -1;                         // 나와 취향 일치도 0~100, 같이 평가한 영상이 없으면 -1
         public final List<Share> tags = new ArrayList<>();    // 선호 태그 (key = "#" 뗀 태그, percent = 가장 큰 것 대비)
+        public final java.util.Set<String> ratedVideoIds = new java.util.HashSet<>();   // 공개 평가한 영상 (추천에서 뺄 것)
     }
 
     public interface Callback {
@@ -93,6 +94,7 @@ public class TasteRepository {
             List<Rating> ratings = toRatings(ownerTask.getResult());
             Taste taste = new Taste();
             fillStats(taste, ratings);
+            for (Rating r : ratings) taste.ratedVideoIds.add(r.getVideoId());
             fillCategories(taste, ratings);
             if (withMatch && viewerTask.isSuccessful() && viewerTask.getResult() != null) {
                 fillMatch(taste, ratings, toRatings(viewerTask.getResult()));

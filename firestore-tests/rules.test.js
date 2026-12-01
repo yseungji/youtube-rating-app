@@ -80,6 +80,14 @@ test('users: 하위 컬렉션 쓰기는 본인만, 연동·확인 상태는 읽�
   await assertFails(bob().doc('users/alice/integrations/youtube').get());
 });
 
+test('관심 없음: 숨긴 동영상·채널은 본인만 저장·읽기·삭제한다', async () => {
+  await assertSucceeds(alice().doc('users/alice/hiddenVideos/v9').set({ title: '영상', createdAt: 1 }));
+  await assertSucceeds(alice().doc('users/alice/hiddenChannels/UC9').set({ title: '채널', createdAt: 1 }));
+  await assertFails(bob().doc('users/alice/hiddenVideos/v9').get());
+  await assertFails(bob().doc('users/alice/hiddenChannels/UC8').set({ title: '가짜' }));
+  await assertSucceeds(alice().doc('users/alice/hiddenChannels/UC9').delete());
+});
+
 test('fcmTokens: 알림 토큰은 본인만 저장·읽기·삭제한다', async () => {
   await assertSucceeds(alice().doc('users/alice/fcmTokens/tokenA').set({ platform: 'android', updatedAt: 1 }));
   await assertFails(bob().doc('users/alice/fcmTokens/tokenA').get());
@@ -349,6 +357,7 @@ test('videos: 로그인한 사람은 정해진 영상 정보·집계 필드만 �
 test('videos: 정해지지 않은 필드·삭제·로그인 안 한 읽기는 막는다', async () => {
   await assertFails(bob().doc('videos/v3').set({ title: 'x', hacked: true }));
   await assertFails(bob().doc('videos/v1').update({ hacked: true }));
+  await assertSucceeds(bob().doc('videos/v1').update({ vertical: true }));   // 쇼츠(세로 영상) 여부
   await assertFails(bob().doc('videos/v1').delete());
   await assertFails(guest().doc('videos/v1').get());
 });

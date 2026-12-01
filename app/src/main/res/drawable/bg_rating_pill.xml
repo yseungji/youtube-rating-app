@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 카테고리 목록 별점 배지 (평가 있음): 연한 주황 알약 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/brand_orange_soft" />
+    <corners android:radius="999dp" />
+</shape>

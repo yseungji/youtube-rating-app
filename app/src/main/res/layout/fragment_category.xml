@@ -210,12 +210,19 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/space_s"
-                    android:layout_marginBottom="@dimen/space_m"
                     android:paddingHorizontal="@dimen/screen_padding"
-                    app:checkedChip="@id/chip_sort_popular"
+                    app:checkedChip="@id/chip_sort_recommended"
                     app:selectionRequired="true"
                     app:singleLine="true"
                     app:singleSelection="true">
+
+                    <!-- 추천: 내 선호 태그·자주 평가하는 카테고리로 고른 카테고리의 인기 영상을 줄 세움 (기본) -->
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chip_sort_recommended"
+                        style="@style/Widget.Viewit.Chip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/category_recommended" />
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/chip_sort_popular"
@@ -230,6 +237,34 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/category_sort_rating" />
+                </com.google.android.material.chip.ChipGroup>
+
+                <!-- 형식: 롱폼(가로 영상) / 쇼츠(세로 영상) -->
+                <com.google.android.material.chip.ChipGroup
+                    android:id="@+id/category_format_group"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_s"
+                    android:layout_marginBottom="@dimen/space_m"
+                    android:paddingHorizontal="@dimen/screen_padding"
+                    app:checkedChip="@id/chip_format_long"
+                    app:chipSpacingHorizontal="@dimen/space_s"
+                    app:selectionRequired="true"
+                    app:singleSelection="true">
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chip_format_long"
+                        style="@style/Widget.Viewit.Chip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/category_format_long" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chip_format_shorts"
+                        style="@style/Widget.Viewit.Chip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/category_format_shorts" />
                 </com.google.android.material.chip.ChipGroup>
             </LinearLayout>
         </com.google.android.material.appbar.AppBarLayout>

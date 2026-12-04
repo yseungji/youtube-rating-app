@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 리뷰·댓글 신고 및 숨김 처리 (5.5), 차단 사용자 연동 (6.3) -->
+<resources>
+    <string name="moderation_menu_description">더보기 메뉴</string>
+
+    <!-- 바텀시트 3개 항목 (인스타그램 스타일) -->
+    <string name="moderation_option_why_post">이 게시물이 표시되는 이유</string>
+    <string name="moderation_option_why_comment">이 댓글이 표시되는 이유</string>
+    <string name="moderation_option_not_interested">관심 없음</string>
+    <string name="moderation_option_report">신고</string>
+
+    <!-- 이 게시물이 표시되는 이유 안내 -->
+    <string name="moderation_why_post_message">팔로우한 사용자의 공개 평가이거나 인기 평가로 표시되었어요.</string>
+    <string name="moderation_why_comment_message">공개 리뷰에 작성된 댓글로 표시되었어요.</string>
+
+    <!-- 숨김 안내·실행 취소 -->
+    <string name="moderation_review_hidden">게시물을 숨겼어요.</string>
+    <string name="moderation_comment_hidden">댓글을 숨겼어요.</string>
+    <string name="moderation_undo">실행 취소</string>
+    <string name="moderation_hide_failed">숨김을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.</string>
+
+    <!-- 신고 액티비티 (ReportActivity) -->
+    <string name="report_activity_title">신고</string>
+    <string name="report_question_post">이 게시물을 신고하는 이유가 무엇인가요?</string>
+    <string name="report_question_comment">이 댓글을 신고하는 이유가 무엇인가요?</string>
+    <string name="report_description">회원님의 신고는 익명으로 처리됩니다. 신고를 접수하면 이 콘텐츠를 내 화면에서 숨길 수 있어요.</string>
+    <string name="report_reason_spam">스팸 또는 광고</string>
+    <string name="report_reason_abusive">욕설·비방·혐오 표현</string>
+    <string name="report_reason_spoiler">스포일러 포함</string>
+    <string name="report_reason_inappropriate">부적절하거나 불쾌한 내용</string>
+    <string name="report_reason_other">기타</string>
+    <string name="report_detail_hint">상세 내용 (선택, 최대 300자)</string>
+    <string name="report_also_hide_post">신고 후 이 게시물 숨기기</string>
+    <string name="report_also_hide_comment">신고 후 이 댓글 숨기기</string>
+    <string name="report_submit">신고하기</string>
+    <string name="report_submitting">신고 접수 중…</string>
+    <string name="report_select_reason_required">신고 사유를 선택해 주세요.</string>
+
+    <!-- 신고 결과 토스트 -->
+    <string name="report_success">신고가 접수되었어요.</string>
+    <string name="report_already_submitted">이미 신고한 콘텐츠예요.</string>
+    <string name="report_failed">신고를 접수하지 못했어요. 잠시 후 다시 시도해 주세요.</string>
+</resources>

@@ -13,6 +13,7 @@ import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.example.viewit.ui.common.ModerationMenuHelper;
 import com.example.viewit.ui.common.ProfileLinks;
 import com.example.viewit.R;
 import com.example.viewit.data.model.Comment;
@@ -27,6 +28,7 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.CommentV
     public interface OnCommentActionListener {
         void onReplyClick(Comment comment);
         void onLikeClick(Comment comment);
+        void onMoreClick(View anchor, Comment comment);
     }
 
     private final List<Comment> comments;
@@ -84,6 +86,21 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.CommentV
             binding.commentAuthor.authorAvatar.setText(name.substring(0, name.offsetByCodePoints(0, 1)));
             // 작성자를 누르면 그 사람 프로필로 (장주원)
             ProfileLinks.bind(binding.commentAuthor.authorLink, comment.getUserId());
+            // 다른 사람 댓글에만 ⋮ 메뉴(숨기기·신고·차단) 표시 (5.5, 6.3)
+            boolean showMore = ModerationMenuHelper.canModerate(comment.getUserId());
+            binding.commentAuthor.authorMore.setVisibility(showMore ? View.VISIBLE : View.GONE);
+            if (showMore) {
+                binding.commentAuthor.authorMore.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        if (listener != null) {
+                            listener.onMoreClick(v, comment);
+                        }
+                    }
+                });
+            } else {
+                binding.commentAuthor.authorMore.setOnClickListener(null);
+            }
 
             String timeText = comment.getCreatedAt() == null ? ""
                     : TimeAgoFormat.format(context, comment.getCreatedAt().toDate(), new Date());

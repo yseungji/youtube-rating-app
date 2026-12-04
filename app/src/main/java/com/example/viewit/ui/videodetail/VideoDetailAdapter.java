@@ -14,6 +14,7 @@ import androidx.core.content.ContextCompat;
 import androidx.core.widget.TextViewCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.example.viewit.ui.common.ModerationMenuHelper;
 import com.example.viewit.ui.common.ProfileLinks;
 import com.example.viewit.R;
 import com.example.viewit.data.model.FirestorePaths;
@@ -36,8 +37,10 @@ import com.google.firebase.firestore.Source;
 
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 // =========================================================================
 // 1. 헤더/상태안내 영역을 ConcatAdapter로 묶어주는 Section ViewHolder & Adapter
@@ -117,6 +120,11 @@ public class VideoDetailAdapter extends FirestorePagingAdapter<Rating, VideoDeta
         void onShareClick(@NonNull Rating rating, @NonNull String authorName);
 
         void onWatchLaterClick(boolean alreadySaved);
+
+        void onMoreClick(@NonNull View anchor,
+                         @NonNull String ratingId,
+                         @NonNull Rating rating,
+                         @NonNull String authorName);
     }
 
     // =========================================================================
@@ -139,6 +147,10 @@ public class VideoDetailAdapter extends FirestorePagingAdapter<Rating, VideoDeta
             this.itemBinding = itemBinding;
         }
 
+        public void setHiddenRow(boolean hidden) {
+            itemBinding.reviewItemContent.setVisibility(hidden ? View.GONE : View.VISIBLE);
+        }
+
         public void bind(@NonNull String ratingId,
                          @NonNull Rating rating,
                          long likeCount,
@@ -147,11 +159,27 @@ public class VideoDetailAdapter extends FirestorePagingAdapter<Rating, VideoDeta
                          boolean watchLaterSaved,
                          @Nullable OnReviewActionListener listener) {
             bindingGeneration++;
+            setHiddenRow(false);
             boundRatingId = ratingId;
             boundRating = rating;
             boundUid = rating.getUserId();
             // 작성자를 누르면 그 사람 프로필로 (장주원)
             ProfileLinks.bind(itemBinding.reviewAuthor.authorLink, boundUid);
+            // 다른 사람 리뷰에만 ⋮ 메뉴(숨기기·신고·차단) 표시 (5.5, 6.3)
+            boolean showMore = listener != null && ModerationMenuHelper.canModerate(boundUid);
+            itemBinding.reviewAuthor.authorMore.setVisibility(showMore ? View.VISIBLE : View.GONE);
+            if (showMore) {
+                itemBinding.reviewAuthor.authorMore.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        if (boundRatingId != null && boundRating != null) {
+                            listener.onMoreClick(v, boundRatingId, boundRating, boundAuthorName);
+                        }
+                    }
+                });
+            } else {
+                itemBinding.reviewAuthor.authorMore.setOnClickListener(null);
+            }
             Context context = itemBinding.getRoot().getContext();
             timeText = rating.getCreatedAt() == null
                     ? context.getString(R.string.video_detail_review_unknown_time)
@@ -277,6 +305,8 @@ public class VideoDetailAdapter extends FirestorePagingAdapter<Rating, VideoDeta
     private final Map<String, Boolean> likedByMeCache = new HashMap<>();
     private final Map<String, Long> likeCountOverrides = new HashMap<>();
     private final Map<String, Long> commentCountOverrides = new HashMap<>();
+    private final Set<String> blockedUserIds = new HashSet<>();
+    private final Set<String> hiddenRatingIds = new HashSet<>();
     private boolean watchLaterSaved;
     @Nullable
     private final OnReviewActionListener actionListener;
@@ -285,6 +315,67 @@ public class VideoDetailAdapter extends FirestorePagingAdapter<Rating, VideoDeta
                               @Nullable OnReviewActionListener actionListener) {
         super(options);
         this.actionListener = actionListener;
+    }
+
+    // 차단 사용자(6.3)와 숨긴 리뷰(5.5) 집합을 반영한다. 변경된 경우에만 목록을 다시 그린다.
+    public void updateFilterSets(@NonNull Set<String> blocked, @NonNull Set<String> hidden) {
+        if (blockedUserIds.equals(blocked) && hiddenRatingIds.equals(hidden)) {
+            return;
+        }
+        blockedUserIds.clear();
+        blockedUserIds.addAll(blocked);
+        hiddenRatingIds.clear();
+        hiddenRatingIds.addAll(hidden);
+        notifyDataSetChanged();
+    }
+
+    public void addHiddenRatingId(@NonNull String ratingId) {
+        if (hiddenRatingIds.add(ratingId)) {
+            int pos = findPositionByRatingId(ratingId);
+            if (pos != -1) {
+                notifyItemChanged(pos);
+            } else {
+                notifyDataSetChanged();
+            }
+        }
+    }
+
+    public void removeHiddenRatingId(@NonNull String ratingId) {
+        if (hiddenRatingIds.remove(ratingId)) {
+            int pos = findPositionByRatingId(ratingId);
+            if (pos != -1) {
+                notifyItemChanged(pos);
+            } else {
+                notifyDataSetChanged();
+            }
+        }
+    }
+
+    public void addBlockedUserId(@NonNull String userId) {
+        if (blockedUserIds.add(userId)) {
+            notifyDataSetChanged();
+        }
+    }
+
+    public boolean isFilteredOut(@Nullable String ratingId, @Nullable String userId) {
+        return (userId != null && blockedUserIds.contains(userId))
+                || (ratingId != null && hiddenRatingIds.contains(ratingId));
+    }
+
+    // 차단·숨김으로 접힌 행을 제외하고 화면에 실제로 보이는 평가 수
+    public int getVisibleItemCount() {
+        int count = getItemCount();
+        int visible = 0;
+        for (int i = 0; i < count; i++) {
+            DocumentSnapshot snapshot = getItem(i);
+            if (snapshot == null) {
+                continue;
+            }
+            if (!isFilteredOut(snapshot.getId(), snapshot.getString("userId"))) {
+                visible++;
+            }
+        }
+        return visible;
     }
 
     public void clearProfiles() {
@@ -377,6 +468,14 @@ public class VideoDetailAdapter extends FirestorePagingAdapter<Rating, VideoDeta
     @Override
     protected void onBindViewHolder(@NonNull VideoDetailViewHolder holder, int position, @NonNull Rating model) {
         String ratingId = resolveRatingId(position, model);
+        if (isFilteredOut(ratingId, model.getUserId())) {
+            holder.bindingGeneration++;
+            holder.boundRatingId = ratingId;
+            holder.boundRating = model;
+            holder.boundUid = model.getUserId();
+            holder.setHiddenRow(true);
+            return;
+        }
         long likeCount = resolveLikeCount(ratingId, model.getLikeCount());
         boolean liked = Boolean.TRUE.equals(likedByMeCache.get(ratingId));
         long commentCount = resolveCommentCount(ratingId, model.getCommentCount());

@@ -60,7 +60,8 @@ public class AccountRepository {
         FirestorePaths.WATCH_LATER, FirestorePaths.WATCH_HISTORY, FirestorePaths.BLOCKED_USERS,
         FirestorePaths.RATING_READ_STATES, FirestorePaths.SETTINGS, FirestorePaths.INTEGRATIONS,
         FirestorePaths.FCM_TOKENS, FirestorePaths.SUBSCRIPTIONS,
-        FirestorePaths.HIDDEN_VIDEOS, FirestorePaths.HIDDEN_CHANNELS
+        FirestorePaths.HIDDEN_VIDEOS, FirestorePaths.HIDDEN_CHANNELS,
+        FirestorePaths.HIDDEN_RATINGS, FirestorePaths.HIDDEN_COMMENTS
     };
 
     private final FirebaseAuth auth = FirebaseAuth.getInstance();

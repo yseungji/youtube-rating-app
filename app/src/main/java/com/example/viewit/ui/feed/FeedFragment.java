@@ -29,12 +29,14 @@ import com.example.viewit.data.NotificationInboxRepository;
 import com.example.viewit.ui.notification.NotificationsActivity;
 import com.example.viewit.R;
 import com.example.viewit.ui.comment.CommentBottomSheetFragment;
+import com.example.viewit.ui.moderation.ModerationOptionsBottomSheetFragment;
 import com.example.viewit.ui.share.ShareRatingBottomSheetFragment;
 import com.example.viewit.ui.videodetail.VideoDetailActivity;
 import com.example.viewit.ui.watchlater.WatchLaterBottomSheetFragment;
 import com.example.viewit.data.FeedRepository;
 import com.example.viewit.data.FeedPagingSamples;
 import com.example.viewit.data.FollowingFeedSamples;
+import com.example.viewit.data.ModerationRepository;
 import com.example.viewit.data.VideoRepository;
 import com.example.viewit.data.model.FirestorePaths;
 import com.example.viewit.data.model.RatedVideoItem;
@@ -49,6 +51,7 @@ import com.example.viewit.ui.common.ThumbnailLoader;
 import com.example.viewit.ui.common.TimeAgoFormat;
 import com.google.android.gms.tasks.OnFailureListener;
 import com.google.android.gms.tasks.OnSuccessListener;
+import com.google.android.material.snackbar.Snackbar;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.DocumentReference;
@@ -59,8 +62,10 @@ import com.google.firebase.firestore.FirebaseFirestore;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 // 화면 설정 → ViewHolder → 이름 있는 Adapter 순서.
 // 여러 Query의 조회 위치·남은 평가 관리와 병합은 FeedRepository가 담당한다.
@@ -100,13 +105,17 @@ public class FeedFragment extends Fragment {
     private int feedRequestNumber;
     private final FeedRepository feedRepository = new FeedRepository();
     private final VideoRepository videoRepository = new VideoRepository();
+    private final ModerationRepository moderationRepository = new ModerationRepository();
     private final NotificationInboxRepository notificationInbox = new NotificationInboxRepository();
+    private Set<String> appliedBlockedUserIds;
+    private Set<String> appliedHiddenRatingIds;
 
-    // 피드 탭으로 돌아올 때마다 알림 종의 빨간 점을 다시 정한다
+    // 피드 탭으로 돌아올 때마다 알림 종의 빨간 점과 차단·숨김 변경 여부를 다시 확인한다.
     @Override
     public void onResume() {
         super.onResume();
         refreshNotificationDot();
+        syncModerationFiltersOnResume();
     }
     private final FirebaseFirestore db = FirebaseFirestore.getInstance();
 
@@ -215,6 +224,20 @@ public class FeedFragment extends Fragment {
                     alreadySaved);
             sheet.show(getChildFragmentManager(), "WatchLaterBottomSheet");
         }
+
+        // 우측 상단 ⋮ 버튼: 인스타그램 스타일 바텀시트(표시 이유 / 관심 없음 / 신고) 열기 (5.5)
+        @Override
+        public void onMoreClick(View anchor, Rating rating, String authorName) {
+            if (binding == null || getContext() == null || rating == null
+                    || rating.getId() == null || rating.getUserId() == null) {
+                return;
+            }
+            ModerationOptionsBottomSheetFragment sheet = ModerationOptionsBottomSheetFragment.forReview(
+                    rating.getId(),
+                    rating.getVideoId(),
+                    rating.getUserId());
+            sheet.show(getChildFragmentManager(), "ModerationOptionsBottomSheet");
+        }
     };
 
     @Nullable
@@ -280,6 +303,22 @@ public class FeedFragment extends Fragment {
                         logDebug("나중에 보기 결과 수신(setFragmentResult): videoId=" + videoId + ", saved=" + saved);
                         if (adapter != null) {
                             adapter.setVideoWatchLater(videoId, saved);
+                        }
+                    }
+                });
+
+        // 더보기 바텀시트(ModerationOptionsBottomSheetFragment)에서 '관심 없음' 선택 결과를 수신한다 (5.5).
+        getChildFragmentManager().setFragmentResultListener(
+                ModerationOptionsBottomSheetFragment.REQUEST_KEY,
+                getViewLifecycleOwner(),
+                new FragmentResultListener() {
+                    @Override
+                    public void onFragmentResult(@NonNull String requestKey, @NonNull Bundle result) {
+                        String action = result.getString(ModerationOptionsBottomSheetFragment.RESULT_ACTION, "");
+                        String ratingId = result.getString(ModerationOptionsBottomSheetFragment.RESULT_RATING_ID, "");
+                        if (ModerationOptionsBottomSheetFragment.ACTION_NOT_INTERESTED.equals(action)
+                                && !ratingId.isEmpty()) {
+                            handleReviewHiddenLocally(ratingId);
                         }
                     }
                 });
@@ -357,7 +396,92 @@ public class FeedFragment extends Fragment {
         loading = true;
         binding.feedRefresh.setRefreshing(true);
         showStatus(R.string.feed_loading);
+        moderationRepository.loadFilterSnapshot().addOnSuccessListener(snapshot -> {
+            appliedBlockedUserIds = new HashSet<>(snapshot.blockedUserIds);
+            appliedHiddenRatingIds = new HashSet<>(snapshot.hiddenRatingIds);
+        });
         feedRepository.refresh(latest, pageCallback());
+    }
+
+    // 다른 화면(프로필·차단 목록 등)에서 차단/해제·숨김 변경 후 피드로 돌아왔을 때 목록을 맞춘다.
+    private void syncModerationFiltersOnResume() {
+        if (binding == null || adapter == null || loading || appliedBlockedUserIds == null) {
+            return;
+        }
+        moderationRepository.loadFilterSnapshot().addOnSuccessListener(snapshot -> {
+            if (binding == null || adapter == null || loading) {
+                return;
+            }
+            boolean blockedChanged = !snapshot.blockedUserIds.equals(appliedBlockedUserIds);
+            boolean hiddenChanged = appliedHiddenRatingIds != null
+                    && !snapshot.hiddenRatingIds.equals(appliedHiddenRatingIds);
+            if (!blockedChanged && !hiddenChanged) {
+                return;
+            }
+            boolean onlyAdded = snapshot.blockedUserIds.containsAll(appliedBlockedUserIds)
+                    && (appliedHiddenRatingIds == null
+                    || snapshot.hiddenRatingIds.containsAll(appliedHiddenRatingIds));
+            appliedBlockedUserIds = new HashSet<>(snapshot.blockedUserIds);
+            appliedHiddenRatingIds = new HashSet<>(snapshot.hiddenRatingIds);
+            if (onlyAdded) {
+                for (String blockedUid : snapshot.blockedUserIds) {
+                    adapter.removeRatingsByUser(blockedUid);
+                }
+                for (String hiddenId : snapshot.hiddenRatingIds) {
+                    adapter.removeRatingById(hiddenId);
+                }
+                updateEmptyStatusAfterLocalRemoval();
+            } else {
+                // 차단 해제나 숨김 해제가 있으면 전체 피드를 다시 조회해 원래대로 표시한다.
+                loadFeed(latestOrder);
+            }
+        });
+    }
+
+    private void handleReviewHiddenLocally(@NonNull String ratingId) {
+        if (binding == null || adapter == null) {
+            return;
+        }
+        Rating targetRating = null;
+        for (Rating item : feedRatings) {
+            if (item != null && ratingId.equals(item.getId())) {
+                targetRating = item;
+                break;
+            }
+        }
+        if (appliedHiddenRatingIds != null) {
+            appliedHiddenRatingIds.add(ratingId);
+        }
+        int removedIndex = adapter.removeRatingById(ratingId);
+        updateEmptyStatusAfterLocalRemoval();
+        if (removedIndex >= 0 && targetRating != null) {
+            final Rating restoredRating = targetRating;
+            Snackbar.make(binding.getRoot(), R.string.moderation_review_hidden, Snackbar.LENGTH_LONG)
+                    .setAction(R.string.moderation_undo, v -> {
+                        moderationRepository.unhideRating(ratingId);
+                        if (appliedHiddenRatingIds != null) {
+                            appliedHiddenRatingIds.remove(ratingId);
+                        }
+                        if (binding != null && adapter != null) {
+                            adapter.restoreRating(removedIndex, restoredRating);
+                            binding.feedStatus.setVisibility(View.GONE);
+                        }
+                    })
+                    .show();
+        }
+    }
+
+    private void updateEmptyStatusAfterLocalRemoval() {
+        if (binding == null || adapter == null) {
+            return;
+        }
+        if (adapter.getItemCount() == 0) {
+            if (hasMore && !loading) {
+                loadNextPage();
+            } else {
+                showStatus(latestOrder ? R.string.feed_latest_empty : R.string.feed_popular_empty);
+            }
+        }
     }
 
     private void loadNextPage() {

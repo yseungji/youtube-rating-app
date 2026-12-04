@@ -23,6 +23,7 @@ import com.example.viewit.data.model.User;
 import com.example.viewit.data.model.Video;
 import com.example.viewit.databinding.ItemFeedPostBinding;
 import com.example.viewit.ui.common.DurationFormat;
+import com.example.viewit.ui.common.ModerationMenuHelper;
 import com.example.viewit.ui.common.RatingCriteriaCatalog;
 import com.example.viewit.ui.common.RatingFormat;
 import com.example.viewit.ui.common.ThumbnailLoader;
@@ -136,6 +137,21 @@ class FeedViewHolder extends RecyclerView.ViewHolder {
         itemBinding.feedThumbnail.getRoot().setOnClickListener(clickListener);
         // 작성자를 누르면 그 사람 프로필로 (샘플 평가는 실제 사람이 아니라 막는다) (장주원)
         ProfileLinks.bind(itemBinding.feedAuthor.authorLink, pagingSample ? null : rating.getUserId());
+        // 다른 사람 리뷰의 ⋮ 메뉴(숨기기·신고·차단) 표시 (5.5, 6.3)
+        boolean showMore = !pagingSample && ModerationMenuHelper.canModerate(rating.getUserId());
+        itemBinding.feedAuthor.authorMore.setVisibility(showMore ? View.VISIBLE : View.GONE);
+        if (showMore) {
+            itemBinding.feedAuthor.authorMore.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (itemClickListener != null) {
+                        itemClickListener.onMoreClick(v, rating, boundAuthorName);
+                    }
+                }
+            });
+        } else {
+            itemBinding.feedAuthor.authorMore.setOnClickListener(null);
+        }
         itemBinding.feedVideoTitle.setOnClickListener(clickListener);
         // 1) 좋아요 버튼 클릭
         itemBinding.feedActions.reviewActionLike.setOnClickListener(new View.OnClickListener() {
@@ -422,6 +438,45 @@ public class FeedAdapter extends RecyclerView.Adapter<FeedViewHolder> {
         void onShareClick(Rating rating, String authorName, String videoTitle); // 공유 버튼 클릭 (공유 바텀시트 열기)
         void onWatchLaterClick(Rating rating, String videoTitle, String videoMeta,
                                String thumbnailUrl, boolean alreadySaved); // 나중에 보기 클릭 (저장 바텀시트 열기)
+        void onMoreClick(View anchor, Rating rating, String authorName); // ⋮ 메뉴 (숨기기·신고·차단)
+    }
+
+    // 숨김 처리된 리뷰 한 개를 목록에서 즉시 제거하고 이전 위치 인덱스를 돌려준다(실행 취소용).
+    public int removeRatingById(@Nullable String ratingId) {
+        if (ratingId == null || ratingId.isEmpty()) {
+            return -1;
+        }
+        for (int i = 0; i < ratings.size(); i++) {
+            if (ratingId.equals(ratings.get(i).getId())) {
+                ratings.remove(i);
+                notifyItemRemoved(i);
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    // 실행 취소 시 숨겼던 리뷰를 원래 위치에 되돌린다.
+    public void restoreRating(int index, @NonNull Rating rating) {
+        int clamped = Math.max(0, Math.min(index, ratings.size()));
+        ratings.add(clamped, rating);
+        notifyItemInserted(clamped);
+    }
+
+    // 차단한 사용자의 리뷰를 현재 목록에서 모두 제거한다.
+    public boolean removeRatingsByUser(@Nullable String userId) {
+        if (userId == null || userId.isEmpty()) {
+            return false;
+        }
+        boolean removed = false;
+        for (int i = ratings.size() - 1; i >= 0; i--) {
+            if (userId.equals(ratings.get(i).getUserId())) {
+                ratings.remove(i);
+                notifyItemRemoved(i);
+                removed = true;
+            }
+        }
+        return removed;
     }
 
     // 바텀시트에서 나중에 보기 상태가 바뀌었을 때 같은 영상을 참조하는 피드 카드들의 북마크 아이콘을 갱신한다.

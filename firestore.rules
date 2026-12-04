@@ -35,7 +35,7 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create, update, delete: if isUser(uid);
 
-      // integrations, watchHistory, watchLater, blockedUsers, ratingReadStates, fcmTokens(푸시 토큰), subscriptions, hiddenVideos·hiddenChannels(관심 없음): 본인은 읽고 쓴다
+      // integrations, watchHistory, watchLater, blockedUsers, ratingReadStates, fcmTokens(푸시 토큰), subscriptions, hiddenVideos·hiddenChannels(관심 없음), hiddenRatings·hiddenComments(숨긴 리뷰·댓글): 본인은 읽고 쓴다
       // 보관함(watchLater)·최근 본 영상(watchHistory)은 본인만 읽는다 (2026-11-29: 다른 사람 프로필에서 뺌)
       // (settings는 아래에서 따로: 공개 범위 값 검사 때문)
       match /{collection}/{docId} {
@@ -233,6 +233,27 @@ service cloud.firestore {
           allow create, update, delete: if isUser(uid);
         }
       }
+    }
+
+    // ---------- 신고 (5.5) ----------
+
+    // reports/{reportId}: 리뷰·댓글 신고. 본인 이름으로만 작성·중복 확인하고 수정·삭제는 막는다.
+    match /reports/{reportId} {
+      allow read: if signedIn() && (resource == null || resource.data.reporterId == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.reporterId == request.auth.uid
+        && request.resource.data.targetType in ['rating', 'comment']
+        && request.resource.data.targetId is string
+        && request.resource.data.targetId.size() > 0
+        && request.resource.data.ratingId is string
+        && request.resource.data.ratingId.size() > 0
+        && request.resource.data.targetAuthorId is string
+        && request.resource.data.targetAuthorId.size() > 0
+        && request.resource.data.targetAuthorId != request.auth.uid
+        && request.resource.data.reason in ['spam', 'abusive', 'spoiler', 'inappropriate', 'other']
+        && request.resource.data.get('detail', '') is string
+        && request.resource.data.get('detail', '').size() <= 300;
+      allow update, delete: if false;
     }
   }
 }

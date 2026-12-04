@@ -369,6 +369,34 @@ test('categories: 읽기만 된다', async () => {
   await assertFails(bob().doc('categories/99').set({ name: '새 카테고리' }));
 });
 
+// ---------- 신고·숨김 (5.5) ----------
+
+test('숨긴 리뷰·댓글: 본인만 저장·읽기·삭제한다', async () => {
+  await assertSucceeds(bob().doc('users/bob/hiddenRatings/alice_v1').set({ ratingId: 'alice_v1', videoId: 'v1', authorId: 'alice', createdAt: 1 }));
+  await assertSucceeds(bob().doc('users/bob/hiddenComments/alice_v1_c1').set({ ratingId: 'alice_v1', commentId: 'c1', authorId: 'alice', createdAt: 1 }));
+  await assertFails(alice().doc('users/bob/hiddenRatings/alice_v1').get());
+  await assertFails(alice().doc('users/bob/hiddenComments/alice_v1_c1').set({ ratingId: 'alice_v1' }));
+  await assertSucceeds(bob().doc('users/bob/hiddenRatings/alice_v1').delete());
+});
+
+test('reports: 본인 이름으로 남의 리뷰·댓글을 신고하고, 중복 확인만 읽는다', async () => {
+  const base = {
+    reporterId: 'bob', targetType: 'rating', targetId: 'alice_v1',
+    ratingId: 'alice_v1', videoId: 'v1', targetAuthorId: 'alice',
+    reason: 'spam', detail: '광고성 리뷰', createdAt: 1,
+  };
+  await assertSucceeds(bob().doc('reports/bob_rating_alice_v1').get());   // 없는 문서 중복 확인
+  await assertSucceeds(bob().doc('reports/bob_rating_alice_v1').set(base));
+  await assertSucceeds(bob().doc('reports/bob_rating_alice_v1').get());
+  await assertFails(alice().doc('reports/bob_rating_alice_v1').get());   // 다른 사람 신고 열람 금지
+  await assertFails(bob().doc('reports/bob_rating_alice_v1').update({ reason: 'other' }));
+  await assertFails(bob().doc('reports/bob_rating_alice_v1').delete());
+  // 본인 글 신고·잘못된 사유·사칭 금지
+  await assertFails(alice().doc('reports/alice_rating_alice_v1').set({ ...base, reporterId: 'alice', targetAuthorId: 'alice' }));
+  await assertFails(bob().doc('reports/bob_rating_bad').set({ ...base, reason: 'invalid' }));
+  await assertFails(bob().doc('reports/alice_rating_fake').set({ ...base, reporterId: 'alice' }));
+});
+
 // ---------- 정의되지 않은 경로 ----------
 
 test('규칙에 없는 컬렉션은 막는다', async () => {

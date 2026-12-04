@@ -49,6 +49,7 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 import com.example.viewit.BuildConfig;
 import com.example.viewit.MainActivity;
 import com.example.viewit.R;
+import com.example.viewit.data.ModerationRepository;
 import com.example.viewit.data.RatingRepository;
 import com.example.viewit.data.FollowingRatingsQuery;
 import com.example.viewit.data.VideoRepository;
@@ -70,12 +71,14 @@ import com.example.viewit.ui.common.ViewCountFormat;
 import com.example.viewit.ui.common.VideoPlayerView;
 import com.example.viewit.ui.common.YouTubeErrorMessage;
 import com.example.viewit.ui.common.YouTubeLinks;
+import com.example.viewit.ui.moderation.ModerationOptionsBottomSheetFragment;
 import com.example.viewit.ui.share.ShareRatingBottomSheetFragment;
 import com.example.viewit.ui.watchlater.WatchLaterBottomSheetFragment;
 import com.firebase.ui.firestore.paging.FirestorePagingOptions;
 import com.google.android.gms.tasks.OnFailureListener;
 import com.google.android.gms.tasks.OnSuccessListener;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.snackbar.Snackbar;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.DocumentReference;
@@ -145,10 +148,13 @@ public class VideoDetailActivity extends AppCompatActivity {
     private OrientationEventListener portraitReleaseListener;
     private final FirebaseFirestore db = FirebaseFirestore.getInstance();
     private final WatchLaterRepository watchLaterRepository = new WatchLaterRepository();
+    private final ModerationRepository moderationRepository = new ModerationRepository();
     private final Set<String> likeRequestsInFlight = new HashSet<>();
     private boolean watchLaterSaved;
+    @Nullable
+    private CombinedLoadStates lastPublicLoadStates;
 
-    // 공개 평가 목록의 좋아요·댓글·공유·나중에 보기 클릭 리스너
+    // 공개 평가 목록의 좋아요·댓글·공유·나중에 보기·더보기 클릭 리스너
     private final VideoDetailAdapter.OnReviewActionListener reviewActionListener =
             new VideoDetailAdapter.OnReviewActionListener() {
                 @Override
@@ -189,6 +195,24 @@ public class VideoDetailActivity extends AppCompatActivity {
                 @Override
                 public void onWatchLaterClick(boolean alreadySaved) {
                     openWatchLaterBottomSheet(alreadySaved);
+                }
+
+                @Override
+                public void onMoreClick(@NonNull View anchor,
+                                        @NonNull String ratingId,
+                                        @NonNull Rating rating,
+                                        @NonNull String authorName) {
+                    if (isFinishing() || isDestroyed() || rating.getUserId() == null) {
+                        return;
+                    }
+                    String targetVideoId = rating.getVideoId() != null && !rating.getVideoId().isEmpty()
+                            ? rating.getVideoId()
+                            : videoId;
+                    ModerationOptionsBottomSheetFragment sheet = ModerationOptionsBottomSheetFragment.forReview(
+                            ratingId,
+                            targetVideoId,
+                            rating.getUserId());
+                    sheet.show(getSupportFragmentManager(), "ModerationOptionsBottomSheet");
                 }
             };
 
@@ -659,6 +683,37 @@ public class VideoDetailActivity extends AppCompatActivity {
                     }
                 });
 
+        // 더보기 바텀시트(ModerationOptionsBottomSheetFragment)에서 '관심 없음' 선택 결과를 수신한다 (5.5).
+        getSupportFragmentManager().setFragmentResultListener(
+                ModerationOptionsBottomSheetFragment.REQUEST_KEY,
+                this,
+                new FragmentResultListener() {
+                    @Override
+                    public void onFragmentResult(@NonNull String requestKey, @NonNull Bundle result) {
+                        String action = result.getString(ModerationOptionsBottomSheetFragment.RESULT_ACTION, "");
+                        String hiddenRatingId = result.getString(ModerationOptionsBottomSheetFragment.RESULT_RATING_ID, "");
+                        if (!ModerationOptionsBottomSheetFragment.ACTION_NOT_INTERESTED.equals(action)
+                                || hiddenRatingId.isEmpty()
+                                || isFinishing() || isDestroyed() || videoDetailAdapter == null) {
+                            return;
+                        }
+                        videoDetailAdapter.addHiddenRatingId(hiddenRatingId);
+                        recheckPublicRatingsEmptyState();
+                        if (binding != null) {
+                            Snackbar.make(binding.getRoot(), R.string.moderation_review_hidden,
+                                            Snackbar.LENGTH_LONG)
+                                    .setAction(R.string.moderation_undo, v -> {
+                                        moderationRepository.unhideRating(hiddenRatingId);
+                                        if (!isFinishing() && !isDestroyed() && videoDetailAdapter != null) {
+                                            videoDetailAdapter.removeHiddenRatingId(hiddenRatingId);
+                                            recheckPublicRatingsEmptyState();
+                                        }
+                                    })
+                                    .show();
+                        }
+                    }
+                });
+
         // 공유 바텀시트(ShareRatingBottomSheetFragment)에서 setFragmentResult()로 전달한 결과를 수신한다.
         getSupportFragmentManager().setFragmentResultListener(
                 ShareRatingBottomSheetFragment.REQUEST_KEY,
@@ -949,6 +1004,7 @@ public class VideoDetailActivity extends AppCompatActivity {
             videoDetailAdapter.clearProfiles();
             videoDetailAdapter.refresh();
         }
+        refreshModerationFilters();
         loadWatchLaterStatus();
         // 목록과 별도로 전체 공개 평가 통계를 조회한다.
         new RatingRepository().loadPublicVideoStatistics(videoId,
@@ -995,6 +1051,7 @@ public class VideoDetailActivity extends AppCompatActivity {
 
     // 목록 오류와 집계 오류는 독립적으로 표시한다. 통계 성공이 목록 성공을 의미하지는 않는다.
     private void renderPublicRatingsLoadState(CombinedLoadStates states) {
+        lastPublicLoadStates = states;
         if (videoDetailAdapter == null || isDestroyed()) {
             return;
         }
@@ -1014,16 +1071,33 @@ public class VideoDetailActivity extends AppCompatActivity {
             statusBinding.publicRatingListStatus.setText(R.string.video_detail_public_list_error);
             statusBinding.publicRatingListStatus.setVisibility(View.VISIBLE);
         } else if (refresh instanceof LoadState.NotLoading
-                && videoDetailAdapter.getItemCount() == 0) {
+                && videoDetailAdapter.getVisibleItemCount() == 0) {
             statusBinding.publicRatingListStatus.setText(!followingOnly ? R.string.video_detail_public_empty
                     : (followingIds != null && followingIds.isEmpty()
                     ? R.string.video_detail_following_none : R.string.video_detail_following_empty));
             statusBinding.publicRatingListStatus.setVisibility(View.VISIBLE);
         } else {
             if (refresh instanceof LoadState.NotLoading) {
-                Log.d(TAG, "Public rating list loaded: rows=" + videoDetailAdapter.getItemCount());
+                Log.d(TAG, "Public rating list loaded: rows=" + videoDetailAdapter.getVisibleItemCount());
             }
             statusBinding.publicRatingListStatus.setVisibility(View.GONE);
+        }
+    }
+
+    // 차단 사용자(6.3)와 숨긴 리뷰(5.5) 필터를 최신 상태로 반영한다.
+    private void refreshModerationFilters() {
+        moderationRepository.loadFilterSnapshot().addOnSuccessListener(snapshot -> {
+            if (isFinishing() || isDestroyed() || videoDetailAdapter == null) {
+                return;
+            }
+            videoDetailAdapter.updateFilterSets(snapshot.blockedUserIds, snapshot.hiddenRatingIds);
+            recheckPublicRatingsEmptyState();
+        });
+    }
+
+    private void recheckPublicRatingsEmptyState() {
+        if (lastPublicLoadStates != null) {
+            renderPublicRatingsLoadState(lastPublicLoadStates);
         }
     }
 
@@ -1364,6 +1438,13 @@ public class VideoDetailActivity extends AppCompatActivity {
             Log.d(TAG, "평가 입력 복원 완료");
         }
         restoredRatingDraft = null;
+    }
+
+    // 작성자 프로필 등에서 차단/해제 후 돌아왔을 때 공개 평가 목록 필터를 다시 맞춘다.
+    @Override
+    protected void onResume() {
+        super.onResume();
+        refreshModerationFilters();
     }
 
     // 화면을 떠날 때(홈, 다른 화면, 닫기) 본 위치를 저장해 다음에 이어서 재생한다.

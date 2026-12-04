@@ -51,9 +51,11 @@ public class FeedRepository {
     }
 
     private final FirebaseFirestore db = FirebaseFirestore.getInstance();
+    private final ModerationRepository moderationRepository = new ModerationRepository();
     private final List<FeedGroup> groups = new ArrayList<>();
     private final List<Rating> pendingPage = new ArrayList<>();
     private final Set<String> selectedIds = new HashSet<>();
+    private ModerationRepository.FilterSnapshot filterSnapshot = ModerationRepository.FilterSnapshot.empty();
     private boolean latest;
     private boolean loading;
     private boolean followingReady;
@@ -68,6 +70,7 @@ public class FeedRepository {
         groups.clear();
         pendingPage.clear();
         selectedIds.clear();
+        filterSnapshot = ModerationRepository.FilterSnapshot.empty();
     }
 
     public void refresh(boolean latestOrder, Callback callback) {
@@ -88,14 +91,24 @@ public class FeedRepository {
         loading = true;
         final int request = generation;
         if (!followingReady) {
-            if (latest) {
-                loadFollowing(request, callback);
-            } else {
-                groups.add(new FeedGroup(publicRatings()
-                        .orderBy("likeCount", Query.Direction.DESCENDING)));
-                followingReady = true;
-                buildPage(request, callback);
-            }
+            // 차단한 사용자(6.3)와 숨긴 리뷰(5.5) 목록을 먼저 불러 피드에서 제외한다.
+            moderationRepository.loadFilterSnapshot()
+                    .addOnCompleteListener(task -> {
+                        if (!isCurrent(request)) {
+                            return;
+                        }
+                        filterSnapshot = task.isSuccessful() && task.getResult() != null
+                                ? task.getResult()
+                                : ModerationRepository.FilterSnapshot.empty();
+                        if (latest) {
+                            loadFollowing(request, callback);
+                        } else {
+                            groups.add(new FeedGroup(publicRatings()
+                                    .orderBy("likeCount", Query.Direction.DESCENDING)));
+                            followingReady = true;
+                            buildPage(request, callback);
+                        }
+                    });
         } else {
             buildPage(request, callback);
         }
@@ -141,7 +154,9 @@ public class FeedRepository {
                                 if (uid == null || uid.trim().isEmpty() || uid.contains("/")) {
                                     throw new IllegalStateException("팔로잉 UID를 확인하세요.");
                                 }
-                                uniqueIds.add(uid);
+                                if (!filterSnapshot.isUserBlocked(uid)) {
+                                    uniqueIds.add(uid);
+                                }
                             }
                         } catch (RuntimeException error) {
                             fail(request, callback, error);
@@ -199,6 +214,9 @@ public class FeedRepository {
                 break;
             }
             Rating rating = newest.remaining.remove(0);
+            if (filterSnapshot.isRatingFiltered(rating.getId(), rating.getUserId())) {
+                continue;
+            }
             if (selectedIds.add(rating.getId())) {
                 pendingPage.add(rating);
             }

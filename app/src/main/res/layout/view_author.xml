@@ -4,6 +4,7 @@
      누르면 그 사람 프로필로: 어댑터에서 ProfileLinks.bind(이 include의 authorLink, uid).
      누르는 영역은 아바타·이름·아이디가 있는 author_link까지만 (오른쪽 빈 곳은 눌러도 이동 안 함) -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -45,4 +46,19 @@
                 tools:text="\@seungji · 방금 전" />
         </LinearLayout>
     </LinearLayout>
+
+    <View
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <!-- 다른 사람 리뷰·댓글의 신고/숨김/차단 메뉴 버튼 (기본 숨김, 필요한 화면에서만 표시) -->
+    <Button
+        android:id="@+id/author_more"
+        style="@style/Widget.Viewit.IconButton"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:contentDescription="@string/moderation_menu_description"
+        android:visibility="gone"
+        app:icon="@drawable/ic_more_vert" />
 </LinearLayout>

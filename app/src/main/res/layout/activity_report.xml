@@ -1,0 +1,234 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 리뷰·댓글 신고 사유 선택 화면 (5.5, 인스타그램 스타일 신고 액티비티) -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/report_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg_surface"
+    android:orientation="vertical"
+    tools:context=".ui.moderation.ReportActivity">
+
+    <!-- 상단 앱바 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/app_bar_height"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="@dimen/space_s"
+        android:paddingEnd="@dimen/screen_padding">
+
+        <include
+            android:id="@+id/report_back"
+            layout="@layout/view_back_button" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/space_xs"
+            android:text="@string/report_activity_title"
+            android:textAppearance="@style/TextAppearance.Viewit.Heading" />
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/divider"
+        android:background="@color/border_default" />
+
+    <!-- 본문 (신고 질문 + 사유 목록 + 상세 입력 + 숨김 옵션) -->
+    <androidx.core.widget.NestedScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingBottom="@dimen/space_xl">
+
+            <!-- 질문 및 안내 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingHorizontal="@dimen/screen_padding"
+                android:paddingTop="@dimen/space_xl"
+                android:paddingBottom="@dimen/space_l">
+
+                <TextView
+                    android:id="@+id/report_question"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/report_question_post"
+                    android:textAppearance="@style/TextAppearance.Viewit.Section" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_s"
+                    android:text="@string/report_description"
+                    android:textAppearance="@style/TextAppearance.Viewit.Body.Secondary" />
+            </LinearLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/divider"
+                android:background="@color/border_default" />
+
+            <!-- 신고 사유 목록 -->
+            <RadioGroup
+                android:id="@+id/report_reason_group"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <RadioButton
+                    android:id="@+id/report_reason_spam"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="?attr/selectableItemBackground"
+                    android:button="@null"
+                    android:drawableEnd="?android:attr/listChoiceIndicatorSingle"
+                    android:minHeight="54dp"
+                    android:paddingHorizontal="@dimen/screen_padding"
+                    android:paddingVertical="@dimen/space_m"
+                    android:text="@string/report_reason_spam"
+                    android:textAppearance="@style/TextAppearance.Viewit.Body" />
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="@dimen/divider"
+                    android:background="@color/border_default" />
+
+                <RadioButton
+                    android:id="@+id/report_reason_abusive"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="?attr/selectableItemBackground"
+                    android:button="@null"
+                    android:drawableEnd="?android:attr/listChoiceIndicatorSingle"
+                    android:minHeight="54dp"
+                    android:paddingHorizontal="@dimen/screen_padding"
+                    android:paddingVertical="@dimen/space_m"
+                    android:text="@string/report_reason_abusive"
+                    android:textAppearance="@style/TextAppearance.Viewit.Body" />
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="@dimen/divider"
+                    android:background="@color/border_default" />
+
+                <RadioButton
+                    android:id="@+id/report_reason_spoiler"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="?attr/selectableItemBackground"
+                    android:button="@null"
+                    android:drawableEnd="?android:attr/listChoiceIndicatorSingle"
+                    android:minHeight="54dp"
+                    android:paddingHorizontal="@dimen/screen_padding"
+                    android:paddingVertical="@dimen/space_m"
+                    android:text="@string/report_reason_spoiler"
+                    android:textAppearance="@style/TextAppearance.Viewit.Body" />
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="@dimen/divider"
+                    android:background="@color/border_default" />
+
+                <RadioButton
+                    android:id="@+id/report_reason_inappropriate"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="?attr/selectableItemBackground"
+                    android:button="@null"
+                    android:drawableEnd="?android:attr/listChoiceIndicatorSingle"
+                    android:minHeight="54dp"
+                    android:paddingHorizontal="@dimen/screen_padding"
+                    android:paddingVertical="@dimen/space_m"
+                    android:text="@string/report_reason_inappropriate"
+                    android:textAppearance="@style/TextAppearance.Viewit.Body" />
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="@dimen/divider"
+                    android:background="@color/border_default" />
+
+                <RadioButton
+                    android:id="@+id/report_reason_other"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="?attr/selectableItemBackground"
+                    android:button="@null"
+                    android:drawableEnd="?android:attr/listChoiceIndicatorSingle"
+                    android:minHeight="54dp"
+                    android:paddingHorizontal="@dimen/screen_padding"
+                    android:paddingVertical="@dimen/space_m"
+                    android:text="@string/report_reason_other"
+                    android:textAppearance="@style/TextAppearance.Viewit.Body" />
+            </RadioGroup>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/divider"
+                android:background="@color/border_default" />
+
+            <!-- 선택 상세 사유 + 숨김 옵션 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingHorizontal="@dimen/screen_padding"
+                android:paddingTop="@dimen/space_l">
+
+                <EditText
+                    android:id="@+id/report_detail_input"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:autofillHints=""
+                    android:background="@drawable/bg_input"
+                    android:gravity="top|start"
+                    android:hint="@string/report_detail_hint"
+                    android:inputType="textMultiLine"
+                    android:maxLength="300"
+                    android:maxLines="4"
+                    android:minLines="3"
+                    android:padding="@dimen/space_m"
+                    android:textAppearance="@style/TextAppearance.Viewit.Body"
+                    android:textColorHint="@color/text_secondary" />
+
+                <CheckBox
+                    android:id="@+id/report_also_hide"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_m"
+                    android:checked="true"
+                    android:text="@string/report_also_hide_post"
+                    android:textAppearance="@style/TextAppearance.Viewit.Body" />
+            </LinearLayout>
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/divider"
+        android:background="@color/border_default" />
+
+    <!-- 하단 신고 버튼 -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingHorizontal="@dimen/screen_padding"
+        android:paddingVertical="@dimen/space_m">
+
+        <Button
+            android:id="@+id/report_submit_button"
+            style="@style/Widget.Viewit.Button.Primary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:enabled="false"
+            android:text="@string/report_submit" />
+    </FrameLayout>
+</LinearLayout>

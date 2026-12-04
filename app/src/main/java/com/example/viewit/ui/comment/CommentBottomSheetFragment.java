@@ -21,10 +21,12 @@ import androidx.annotation.Nullable;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.fragment.app.FragmentResultListener;
 import androidx.recyclerview.widget.ConcatAdapter;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.example.viewit.R;
+import com.example.viewit.data.ModerationRepository;
 import com.example.viewit.data.model.Comment;
 import com.example.viewit.data.model.FirestorePaths;
 import com.example.viewit.data.model.Rating;
@@ -32,11 +34,15 @@ import com.example.viewit.data.model.User;
 import com.example.viewit.databinding.FragmentCommentBottomSheetBinding;
 import com.example.viewit.ui.common.RatingFormat;
 import com.example.viewit.ui.common.TimeAgoFormat;
+import com.example.viewit.ui.moderation.ModerationOptionsBottomSheetFragment;
 import com.google.android.gms.tasks.OnFailureListener;
 import com.google.android.gms.tasks.OnSuccessListener;
+import com.google.android.gms.tasks.Task;
+import com.google.android.gms.tasks.Tasks;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
+import com.google.android.material.snackbar.Snackbar;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.DocumentReference;
@@ -84,6 +90,7 @@ public class CommentBottomSheetFragment extends BottomSheetDialogFragment {
     private CommentAdapter adapter;
     private final CommentHeaderAdapter headerAdapter = new CommentHeaderAdapter();   // 목록 맨 위 원본 리뷰 줄
     private final FirebaseFirestore db = FirebaseFirestore.getInstance();
+    private final ModerationRepository moderationRepository = new ModerationRepository();
     private final Set<String> commentLikeInFlight = new HashSet<>();
 
     // 답글 모드 관리 변수
@@ -94,7 +101,11 @@ public class CommentBottomSheetFragment extends BottomSheetDialogFragment {
     // 원본 리뷰는 목록 첫 줄이라 댓글과 함께 스크롤된다. 키보드가 올라오면 보던 댓글로 스크롤한다.
     private String replyFocusId = null;          // 답글 버튼을 누른 댓글 ID (키보드가 올라오면 그 줄로)
     private String scrollToCommentId = null;     // 방금 등록한 댓글 ID (목록을 다시 읽은 뒤 그 줄로)
+    private List<Comment> rawLoadedComments = new ArrayList<>();
     private List<Comment> shownComments = new ArrayList<>();
+    private final Set<String> blockedUserIds = new HashSet<>();
+    private final Set<String> hiddenCommentKeys = new HashSet<>();
+    private boolean commentsLoaded;
 
     // 키보드·시스템 바 인셋 중복 차감을 막기 위해 마지막 인셋과 부모 레이아웃 변경을 추적한다.
     private int basePaddingLeft;
@@ -416,9 +427,55 @@ public class CommentBottomSheetFragment extends BottomSheetDialogFragment {
             public void onLikeClick(Comment comment) {
                 toggleCommentLike(comment);
             }
+
+            @Override
+            public void onMoreClick(View anchor, Comment comment) {
+                if (binding == null || getContext() == null || TextUtils.isEmpty(ratingId)
+                        || comment == null || TextUtils.isEmpty(comment.getId())
+                        || TextUtils.isEmpty(comment.getUserId())) {
+                    return;
+                }
+                ModerationOptionsBottomSheetFragment sheet = ModerationOptionsBottomSheetFragment.forComment(
+                        ratingId,
+                        comment.getId(),
+                        comment.getUserId());
+                sheet.show(getChildFragmentManager(), "ModerationOptionsBottomSheet");
+            }
         });
         // 원본 리뷰 줄 + 댓글 목록을 한 RecyclerView에 이어 붙인다.
         binding.commentsList.setAdapter(new ConcatAdapter(headerAdapter, adapter));
+
+        // 더보기 바텀시트(ModerationOptionsBottomSheetFragment)에서 '관심 없음' 선택 결과를 수신한다 (5.5).
+        getChildFragmentManager().setFragmentResultListener(
+                ModerationOptionsBottomSheetFragment.REQUEST_KEY,
+                getViewLifecycleOwner(),
+                new FragmentResultListener() {
+                    @Override
+                    public void onFragmentResult(@NonNull String requestKey, @NonNull Bundle result) {
+                        String action = result.getString(ModerationOptionsBottomSheetFragment.RESULT_ACTION, "");
+                        String targetRatingId = result.getString(ModerationOptionsBottomSheetFragment.RESULT_RATING_ID, "");
+                        String commentId = result.getString(ModerationOptionsBottomSheetFragment.RESULT_COMMENT_ID, "");
+                        if (!ModerationOptionsBottomSheetFragment.ACTION_NOT_INTERESTED.equals(action)
+                                || TextUtils.isEmpty(targetRatingId)
+                                || TextUtils.isEmpty(commentId)
+                                || binding == null) {
+                            return;
+                        }
+                        String key = ModerationRepository.hiddenCommentKey(targetRatingId, commentId);
+                        hiddenCommentKeys.add(key);
+                        applyFilterAndDisplay(false);
+                        Snackbar.make(binding.getRoot(), R.string.moderation_comment_hidden,
+                                        Snackbar.LENGTH_LONG)
+                                .setAction(R.string.moderation_undo, v -> {
+                                    moderationRepository.unhideComment(targetRatingId, commentId);
+                                    hiddenCommentKeys.remove(key);
+                                    if (binding != null) {
+                                        applyFilterAndDisplay(false);
+                                    }
+                                })
+                                .show();
+                    }
+                });
 
         // 1) 답글 취소 (X 버튼 클릭 리스너)
         binding.replyTargetCancel.setOnClickListener(new View.OnClickListener() {
@@ -462,6 +519,28 @@ public class CommentBottomSheetFragment extends BottomSheetDialogFragment {
         // 4) 내 프로필 아바타 띄우기 및 댓글 목록 서버 조회
         setupMyAvatar();
         loadComments();
+    }
+
+    // 댓글 작성자 프로필로 이동해 차단/해제 후 돌아왔을 때 목록을 다시 거른다.
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (!commentsLoaded || binding == null) {
+            return;
+        }
+        moderationRepository.loadFilterSnapshot().addOnSuccessListener(snapshot -> {
+            if (binding == null || !commentsLoaded) {
+                return;
+            }
+            if (!blockedUserIds.equals(snapshot.blockedUserIds)
+                    || !hiddenCommentKeys.equals(snapshot.hiddenCommentKeys)) {
+                blockedUserIds.clear();
+                blockedUserIds.addAll(snapshot.blockedUserIds);
+                hiddenCommentKeys.clear();
+                hiddenCommentKeys.addAll(snapshot.hiddenCommentKeys);
+                applyFilterAndDisplay(false);
+            }
+        });
     }
 
     @Override
@@ -726,55 +805,48 @@ public class CommentBottomSheetFragment extends BottomSheetDialogFragment {
         }
     }
 
-    // 서버에서 댓글 목록 읽기
+    // 서버에서 댓글 목록과 차단·숨김 필터를 함께 읽는다.
     private void loadComments() {
         if (ratingId == null || ratingId.isEmpty()) return;
 
         headerAdapter.setStatus(R.string.comments_loading);
 
-        db.collection(FirestorePaths.RATINGS).document(ratingId)
+        Task<QuerySnapshot> commentsTask = db.collection(FirestorePaths.RATINGS).document(ratingId)
                 .collection(FirestorePaths.COMMENTS)
                 .orderBy("createdAt", Query.Direction.ASCENDING)
-                .get()
-                .addOnSuccessListener(new OnSuccessListener<QuerySnapshot>() {
-                    @Override
-                    public void onSuccess(QuerySnapshot snapshot) {
-                        if (binding == null) return;
-                        headerAdapter.setStatus(0);
+                .get();
+        Task<ModerationRepository.FilterSnapshot> filterTask = moderationRepository.loadFilterSnapshot();
 
-                        List<Comment> rawComments = new ArrayList<>();
-                        for (DocumentSnapshot doc : snapshot.getDocuments()) {
-                            Comment c = doc.toObject(Comment.class);
-                            if (c != null) {
-                                c.setId(doc.getId());
-                                rawComments.add(c);
-                            }
-                        }
-
-                        // 최상위 댓글과 1단 답글 순서 정렬 (부모 댓글 직후에 해당 답글들 배치)
-                        List<Comment> sorted = sortCommentsWithReplies(rawComments);
-                        adapter.setComments(sorted);
-                        shownComments = sorted;
-
-                        // 방금 등록한 댓글이 보이게 그 줄로 스크롤
-                        int newPosition = findCommentPosition(scrollToCommentId);
-                        scrollToCommentId = null;
-                        if (newPosition >= 0) {
-                            binding.commentsList.post(() -> {
-                                if (binding != null) {
-                                    binding.commentsList.scrollToPosition(newPosition);
-                                }
-                            });
-                        }
-
-                        // 각 댓글/답글에 대해 현재 유저의 좋아요 누름 상태 확인
-                        for (Comment comment : sorted) {
-                            checkUserLikeStatus(comment);
-                        }
-
-                        headerAdapter.setShowEmpty(sorted.isEmpty());
-                        Log.d(TAG, "댓글 목록 로드 성공: ratingId=" + ratingId + ", count=" + sorted.size());
+        Tasks.whenAllComplete(commentsTask, filterTask)
+                .addOnSuccessListener(completed -> {
+                    if (binding == null) return;
+                    if (!commentsTask.isSuccessful() || commentsTask.getResult() == null) {
+                        headerAdapter.setStatus(R.string.comments_load_error);
+                        Log.e(TAG, "댓글 목록 로드 실패", commentsTask.getException());
+                        return;
                     }
+                    headerAdapter.setStatus(0);
+
+                    blockedUserIds.clear();
+                    hiddenCommentKeys.clear();
+                    if (filterTask.isSuccessful() && filterTask.getResult() != null) {
+                        blockedUserIds.addAll(filterTask.getResult().blockedUserIds);
+                        hiddenCommentKeys.addAll(filterTask.getResult().hiddenCommentKeys);
+                    }
+
+                    List<Comment> rawComments = new ArrayList<>();
+                    for (DocumentSnapshot doc : commentsTask.getResult().getDocuments()) {
+                        Comment c = doc.toObject(Comment.class);
+                        if (c != null) {
+                            c.setId(doc.getId());
+                            rawComments.add(c);
+                        }
+                    }
+                    rawLoadedComments = rawComments;
+                    commentsLoaded = true;
+                    applyFilterAndDisplay(true);
+                    Log.d(TAG, "댓글 목록 로드 성공: ratingId=" + ratingId
+                            + ", visible=" + shownComments.size() + ", raw=" + rawComments.size());
                 })
                 .addOnFailureListener(new OnFailureListener() {
                     @Override
@@ -784,6 +856,45 @@ public class CommentBottomSheetFragment extends BottomSheetDialogFragment {
                         Log.e(TAG, "댓글 목록 로드 실패", error);
                     }
                 });
+    }
+
+    // 차단한 사용자(6.3)와 숨긴 댓글(5.5)을 제외한 뒤 부모-답글 순으로 정렬해 표시한다.
+    private void applyFilterAndDisplay(boolean fetchLikeStatus) {
+        if (binding == null || adapter == null) {
+            return;
+        }
+        List<Comment> visible = new ArrayList<>();
+        for (Comment c : rawLoadedComments) {
+            if (c.getUserId() != null && blockedUserIds.contains(c.getUserId())) {
+                continue;
+            }
+            if (ratingId != null && c.getId() != null
+                    && hiddenCommentKeys.contains(ModerationRepository.hiddenCommentKey(ratingId, c.getId()))) {
+                continue;
+            }
+            visible.add(c);
+        }
+
+        List<Comment> sorted = sortCommentsWithReplies(visible);
+        adapter.setComments(sorted);
+        shownComments = sorted;
+
+        if (fetchLikeStatus) {
+            int newPosition = findCommentPosition(scrollToCommentId);
+            scrollToCommentId = null;
+            if (newPosition >= 0) {
+                binding.commentsList.post(() -> {
+                    if (binding != null) {
+                        binding.commentsList.scrollToPosition(newPosition);
+                    }
+                });
+            }
+            for (Comment comment : sorted) {
+                checkUserLikeStatus(comment);
+            }
+        }
+
+        headerAdapter.setShowEmpty(sorted.isEmpty());
     }
 
     private void checkUserLikeStatus(Comment comment) {

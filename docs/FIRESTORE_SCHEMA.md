@@ -64,6 +64,10 @@ Firestore
 |       |   `-- {videoId}  title: String, createdAt: Timestamp
 |       |-- hiddenChannels [관심 없음: 채널, 본인 전용]
 |       |   `-- {channelId}  title: String, createdAt: Timestamp
+|       |-- hiddenRatings [숨긴 리뷰, 본인 전용, 5.5]
+|       |   `-- {ratingId}  ratingId: String, videoId: String, authorId: String, createdAt: Timestamp
+|       |-- hiddenComments [숨긴 댓글, 본인 전용, 5.5]
+|       |   `-- {ratingId}_{commentId}  ratingId: String, commentId: String, authorId: String, createdAt: Timestamp
 |       |
 |       |-- subscriptions [구독 채널, 8.2]
 |       |   `-- {channelId} [문서 ID = YouTube 채널 ID]
@@ -148,11 +152,23 @@ Firestore
 |               |-- createdAt: Timestamp
 |               `-- updatedAt: Timestamp
 |
-`-- follows [팔로우 관계]
-    `-- {followerId}_{followingId}
-        |-- followerId: String                       팔로우하는 사용자 UID
-        |-- followingId: String                      팔로우받는 사용자 UID
-        `-- createdAt: Timestamp                     팔로우 시각
+|-- follows [팔로우 관계]
+|   `-- {followerId}_{followingId}
+|       |-- followerId: String                       팔로우하는 사용자 UID
+|       |-- followingId: String                      팔로우받는 사용자 UID
+|       `-- createdAt: Timestamp                     팔로우 시각
+|
+`-- reports [리뷰·댓글 신고, 5.5]
+    `-- {reporterUid}_{targetType}_{targetKey}
+        |-- reporterId: String                       신고자 UID
+        |-- targetType: String                       rating 또는 comment
+        |-- targetId: String                         리뷰 ID 또는 댓글 ID
+        |-- ratingId: String                         대상 리뷰 ID (댓글은 부모 리뷰 ID)
+        |-- videoId: String                          영상 ID (선택)
+        |-- targetAuthorId: String                   신고 대상 작성자 UID
+        |-- reason: String                           spam | abusive | spoiler | inappropriate | other
+        |-- detail: String                           선택 상세 사유 (최대 300자)
+        `-- createdAt: Timestamp                     신고 시각
 ```
 
 ### Firebase Storage
@@ -272,6 +288,7 @@ Storage
 | `ratings/…/comments/{id}` | 평가가 공개이거나 내 평가 | 본인 이름으로만 쓰기(1~1000자), 삭제는 작성자. **누구나 `likeCount`만 ±1** |
 | `videos/{videoId}` | 로그인한 사람 | 로그인한 사람, 영상 정보 8개 + 집계 5개 필드만. 삭제 금지 |
 | `categories` | 로그인한 사람 | 막음 |
+| `reports/{reportId}` | 신고자 본인(중복 확인 포함) | 로그인한 사람 본인 이름으로만 생성(사유·대상 검증, 자기 글 신고 금지), 수정·삭제 막음 |
 | Storage `profileImages/{uid}.jpg` | 로그인한 사람 | 본인만, 이미지, 2MB 미만 |
 
 - **다른 사람 평가를 조회할 때는 반드시 `visibility == public` 조건을 넣어야** 합니다. 조건이 없으면 비공개 평가가 섞일 수 있어서 조회 전체가 거절됩니다.

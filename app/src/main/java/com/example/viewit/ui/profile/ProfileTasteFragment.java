@@ -1,7 +1,6 @@
 package com.example.viewit.ui.profile;
 
 import android.os.Bundle;
-import android.text.TextUtils;
 import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -15,10 +14,16 @@ import androidx.annotation.StringRes;
 import androidx.core.widget.TextViewCompat;
 import androidx.fragment.app.Fragment;
 
+import com.bumptech.glide.Glide;
 import com.example.viewit.R;
 import com.example.viewit.data.TasteRepository;
+import com.example.viewit.data.youtube.ChannelInfo;
+import com.example.viewit.data.youtube.YouTubeApi;
+import com.example.viewit.data.youtube.YouTubeException;
 import com.example.viewit.databinding.FragmentProfileTasteBinding;
+import com.example.viewit.databinding.ItemTasteChannelBinding;
 import com.example.viewit.ui.common.TagCloudView;
+import com.example.viewit.ui.common.ViewCountFormat;
 import com.example.viewit.ui.onboarding.TopicCatalog;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
 import com.google.firebase.auth.FirebaseAuth;
@@ -119,7 +124,8 @@ public class ProfileTasteFragment extends Fragment {
                 : getString(R.string.taste_match, taste.commonCount, taste.matchPercent));
         }
 
-        // 별점 분포 (영상 상세와 같은 컴포넌트)
+        // 별점 분포 (영상 상세와 같은 컴포넌트). 프로필에서는 아래 안내 문장을 숨긴다
+        binding.tasteStats.setFooterVisible(false);
         binding.tasteStats.setStats(taste.average, taste.count, taste.distribution);
 
         // 선호 태그 구름 (공개 평가 10개 이상, 높게 평가한 영상의 #해시태그)
@@ -146,29 +152,46 @@ public class ProfileTasteFragment extends Fragment {
             addCategoryRow(categoryName(share.key), share.percent);
         }
 
-        // 좋아하는 채널
-        if (taste.channels.isEmpty()) {
-            binding.tasteChannels.setText(R.string.taste_channels_none);
-        } else {
-            List<String> lines = new ArrayList<>();
-            for (TasteRepository.Share share : taste.channels) {
-                lines.add(getString(R.string.taste_channel_count, share.key, share.count));
-            }
-            binding.tasteChannels.setText(TextUtils.join("\n", lines));
+        // 좋아하는 채널: 제목 오른쪽에 기준, 아래에 영상 상세와 같은 모양의 채널 카드 (장주원, 2026-12-06)
+        binding.tasteChannelsHint.setText(showMatch
+            ? R.string.taste_channels_hint_other : R.string.taste_channels_hint_mine);
+        binding.tasteChannels.removeAllViews();
+        binding.tasteChannelsNone.setVisibility(taste.channels.isEmpty() ? View.VISIBLE : View.GONE);
+        for (TasteRepository.Share share : taste.channels) {
+            addChannelCard(share.key, taste.channelTitles.get(share.key), share.count);
         }
     }
 
+    // 자주 평가하는 카테고리 한 줄 (장주원, 2026-12-06 다듬음):
+    // 위에 이름(왼쪽)·비율(오른쪽 회색), 아래에 두껍고 양끝이 둥근 막대 (끝 점·틈 없음)
     private void addCategoryRow(String name, int percent) {
+        LinearLayout labelRow = new LinearLayout(requireContext());
+        labelRow.setOrientation(LinearLayout.HORIZONTAL);
+        labelRow.setBaselineAligned(true);
+
         TextView label = new TextView(requireContext());
         TextViewCompat.setTextAppearance(label, R.style.TextAppearance_Viewit_Body);
-        label.setText(getString(R.string.taste_share, name, percent));
+        label.setText(name);
+        labelRow.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView value = new TextView(requireContext());
+        TextViewCompat.setTextAppearance(value, R.style.TextAppearance_Viewit_Meta);
+        value.setText(getString(R.string.taste_percent, percent));
+        labelRow.addView(value, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
         LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        labelParams.topMargin = getResources().getDimensionPixelSize(R.dimen.space_s);
-        binding.tasteCategories.addView(label, labelParams);
+        labelParams.topMargin = getResources().getDimensionPixelSize(R.dimen.space_m);
+        binding.tasteCategories.addView(labelRow, labelParams);
 
+        int thickness = dp(10);
         LinearProgressIndicator bar = new LinearProgressIndicator(requireContext());
         bar.setMax(100);
+        bar.setTrackThickness(thickness);
+        bar.setTrackCornerRadius(thickness / 2);
+        bar.setIndicatorTrackGapSize(0);
+        bar.setTrackStopIndicatorSize(0);
         bar.setProgressCompat(percent, false);
         bar.setIndicatorColor(requireContext().getColor(R.color.brand_orange));
         bar.setTrackColor(requireContext().getColor(R.color.brand_orange_soft));
@@ -176,6 +199,41 @@ public class ProfileTasteFragment extends Fragment {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         barParams.topMargin = getResources().getDimensionPixelSize(R.dimen.space_xs);
         binding.tasteCategories.addView(bar, barParams);
+    }
+
+    // 좋아하는 채널 카드 하나: 먼저 이름·"영상 N개"를 보여 주고, 채널 사진·구독자 수는 YouTube에서 받아 채운다
+    // (채널마다 1유닛, 앱이 켜져 있는 동안 같은 채널은 다시 받지 않음. 못 받으면 기본 사진·"영상 N개" 그대로)
+    private void addChannelCard(String channelId, @Nullable String title, int count) {
+        ItemTasteChannelBinding card = ItemTasteChannelBinding.inflate(
+            getLayoutInflater(), binding.tasteChannels, true);
+        card.tasteChannelName.setText(title == null ? "" : title);
+        card.tasteChannelMeta.setText(getString(R.string.taste_channel_count, count));
+        YouTubeApi.getInstance().fetchChannel(channelId, new YouTubeApi.Callback<ChannelInfo>() {
+            @Override
+            public void onSuccess(ChannelInfo info) {
+                if (binding == null || !isAdded()) return;
+                Glide.with(ProfileTasteFragment.this)
+                    .load(info.thumbnailUrl)
+                    .placeholder(R.drawable.avatar_default)
+                    .error(R.drawable.avatar_default)
+                    .circleCrop()
+                    .into(card.tasteChannelAvatar);
+                if (info.subscriberCount != ChannelInfo.HIDDEN) {
+                    String subscribers = getString(R.string.video_detail_subscribers,
+                        ViewCountFormat.format(requireContext(), info.subscriberCount));
+                    card.tasteChannelMeta.setText(getString(R.string.taste_channel_meta, subscribers, count));
+                }
+            }
+
+            @Override
+            public void onError(YouTubeException error) {
+                Log.w(TAG, "채널 정보 조회 실패: " + error.getReason());
+            }
+        });
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
     // YouTube 카테고리 ID → 이름 (관심 주제 목록과 같은 이름). 모르는 ID는 "기타"

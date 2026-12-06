@@ -23,7 +23,8 @@ import java.util.Map;
 // 프로필 "성향" 탭: 한 사람의 공개 평가로 평가 성향을 계산한다.
 // - 평균 별점·평가 수·별점 분포
 // - 자주 평가하는 카테고리 3개 (비율)
-// - 좋아하는 채널 3개 (4점 이상 준 영상이 많은 채널, 저장된 영상 정보로 찾음 → YouTube 사용량 0)
+// - 좋아하는 채널 3개 (4점 이상 준 영상이 많은 채널, 저장된 영상 정보로 찾음 → YouTube 사용량 0.
+//   화면의 채널 카드가 사진·구독자 수를 채널마다 1유닛으로 받는다)
 // - 나와 취향 일치도 (다른 사람 프로필일 때): 둘 다 평가한 영상의 별점 차이로 계산
 // - 선호 태그 (공개 평가 10개 이상): 평가한 영상에 업로더가 쓴 #해시태그를 별점으로 가중해 많은 순 12개
 //   (YouTube에서 50개마다 1유닛으로 받고, 앱이 켜져 있는 동안 메모리에 둔다)
@@ -57,7 +58,8 @@ public class TasteRepository {
         public double average;                                // 평균 별점
         public final Map<String, Long> distribution = new HashMap<>();   // s1~s5
         public final List<Share> categories = new ArrayList<>();         // key = YouTube 카테고리 ID
-        public final List<Share> channels = new ArrayList<>();           // key = 채널 이름
+        public final List<Share> channels = new ArrayList<>();           // key = 채널 ID (채널 카드 사진·구독자 수를 받을 때 씀)
+        public final Map<String, String> channelTitles = new HashMap<>(); // 채널 ID → 채널 이름
         public int commonCount;                               // 나와 같이 평가한 영상 수 (내 프로필이면 0)
         public int matchPercent = -1;                         // 나와 취향 일치도 0~100, 같이 평가한 영상이 없으면 -1
         public final List<Share> tags = new ArrayList<>();    // 선호 태그 (key = "#" 뗀 태그, percent = 가장 큰 것 대비)
@@ -156,7 +158,8 @@ public class TasteRepository {
         }
     }
 
-    // 4점 이상 준 영상의 채널을 센다. 채널 이름은 Firestore에 저장된 영상 정보에서 (없는 영상은 건너뜀)
+    // 4점 이상 준 영상의 채널을 센다. 채널 정보는 Firestore에 저장된 영상 정보에서 (없는 영상은 건너뜀)
+    // 2026-12-06(장주원): 채널 카드에 사진·구독자 수를 띄우려고 채널 ID로 센다. 이름은 channelTitles에
     private void fillChannels(Taste taste, List<Rating> ratings, Runnable next) {
         List<String> liked = new ArrayList<>();
         for (Rating r : ratings) {
@@ -172,8 +175,9 @@ public class TasteRepository {
                 Map<String, Integer> counts = new LinkedHashMap<>();
                 for (String id : liked) {
                     Video v = saved.get(id);
-                    if (v == null || TextUtils.isEmpty(v.getChannelTitle())) continue;
-                    counts.put(v.getChannelTitle(), counts.getOrDefault(v.getChannelTitle(), 0) + 1);
+                    if (v == null || TextUtils.isEmpty(v.getChannelId()) || TextUtils.isEmpty(v.getChannelTitle())) continue;
+                    counts.put(v.getChannelId(), counts.getOrDefault(v.getChannelId(), 0) + 1);
+                    taste.channelTitles.put(v.getChannelId(), v.getChannelTitle());
                 }
                 taste.channels.addAll(top(counts, liked.size()));
                 next.run();

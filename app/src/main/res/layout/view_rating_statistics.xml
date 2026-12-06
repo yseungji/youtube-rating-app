@@ -73,7 +73,9 @@
             android:orientation="vertical" />
     </LinearLayout>
 
+    <!-- 안내 한 줄. 프로필 성향 탭에서는 setFooterVisible(false)로 숨긴다 -->
     <TextView
+        android:id="@+id/stats_footer"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/space_l"

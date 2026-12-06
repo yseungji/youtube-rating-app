@@ -11,6 +11,7 @@ import com.example.viewit.data.youtube.ChannelInfo;
 import com.bumptech.glide.Glide;
 import android.util.Rational;
 import android.os.Build;
+import android.app.ActivityManager;
 import android.app.PictureInPictureParams;
 import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
@@ -133,7 +134,7 @@ public class VideoDetailActivity extends AppCompatActivity {
     private int publicStatisticsRequest;
     private boolean fullscreenMode;
     private boolean shortsVideo;            // 세로 영상(쇼츠)이면 플레이어·전체화면·작은 창을 세로로
-    private boolean browseAfterPip;         // "Viewit 둘러보기"로 작은 창이 되면 앱 메인으로
+    private boolean browseAfterPip;         // "Viewit 둘러보기"(플레이어 끌어내리기)로 작은 창이 되면 앱 메인으로
     @Nullable
     private ArrayList<String> playQueue;  // 전/다음·자동 재생 순서. 목록 없이 들어오면 null (버튼·스위치 숨김)
     private int playIndex = -1;           // playQueue 안에서 지금 영상의 위치
@@ -293,7 +294,20 @@ public class VideoDetailActivity extends AppCompatActivity {
         headerBinding.videoId.setText(getString(R.string.video_detail_video_id, videoId));
         headerBinding.ratingPanel.setCategoryId(categoryId);
         headerBinding.videoOpenYoutube.setOnClickListener(v -> YouTubeLinks.open(this, videoId));
-        headerBinding.videoBrowseApp.setOnClickListener(v -> browseAppWithPip());
+        // Viewit 둘러보기: 플레이어를 아래로 끌어내리면 영상은 작은 창, 앱 메인으로 (장주원).
+        // 2026-12-06 도엽과 협의해 "Viewit 둘러보기" 버튼은 없애고 끌어내리기로만 한다.
+        // 롱폼만, 전체화면·작은 창일 때는 안 함. 작은 창을 못 띄우는 기기면 안내 없이 아무 일도 안 한다
+        binding.videoPlayer.setOnSwipeDownListener(new VideoPlayerView.OnSwipeDownListener() {
+            @Override
+            public boolean canSwipeDown() {
+                return !shortsVideo && !fullscreenMode && !isInPictureInPictureMode();
+            }
+
+            @Override
+            public void onSwipeDown() {
+                browseAppWithPip();
+            }
+        });
         // 앱 안 플레이어(4.2): 재생 시작 시 앱 시청 기록(5.1)을 users/{uid}/watchHistory/{videoId}에 기록한다.
         final WatchHistoryRepository watchHistoryRepository = new WatchHistoryRepository();
         binding.videoPlayer.setOnPlaybackStartedListener(new VideoPlayerView.OnPlaybackStartedListener() {
@@ -1205,12 +1219,39 @@ public class VideoDetailActivity extends AppCompatActivity {
         }
     }
 
-    // "Viewit 둘러보기": 영상을 작은 창으로 띄우고 앱 메인으로 간다 (작은 창을 누르면 다시 이 화면)
+    // 작은 창이 된 뒤 앱 메인을 앞으로 가져온다 (장주원, 2026-12-06 수정).
+    // 피드 등에서 들어오면 메인과 이 화면이 같은 작업(task)에 있다가, 작은 창이 되면서 이 화면만 새 작업으로 옮겨진다.
+    // 이때 startActivity(NEW_TASK)로 메인을 열면 같은 앱의 작업인 작은 창 쪽에 메인이 새로 쌓여
+    // 영상 대신 피드가 작은 창에 보였다. 그래서 메인이 맨 아래에 있는 원래 작업을 찾아 그 작업을 앞으로 가져온다.
+    // 메인 작업이 없으면(다른 앱에서 공유로 바로 들어온 경우 등) 새 작업에 메인을 연다.
+    private void bringMainToFront() {
+        ActivityManager activityManager = getSystemService(ActivityManager.class);
+        if (activityManager != null) {
+            for (ActivityManager.AppTask task : activityManager.getAppTasks()) {
+                try {
+                    ActivityManager.RecentTaskInfo info = task.getTaskInfo();
+                    int id = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ? info.taskId : info.id;
+                    if (id != getTaskId() && info.baseActivity != null
+                            && MainActivity.class.getName().equals(info.baseActivity.getClassName())) {
+                        task.moveToFront();
+                        return;
+                    }
+                } catch (IllegalArgumentException e) {
+                    Log.w(TAG, "앱 작업 정보를 읽지 못함", e);   // 그 사이 작업이 사라진 경우
+                }
+            }
+        }
+        Intent main = new Intent(this, MainActivity.class);
+        main.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
+        startActivity(main);
+    }
+
+    // "Viewit 둘러보기": 영상을 작은 창으로 띄우고 앱 메인으로 간다 (작은 창을 누르면 다시 이 화면).
+    // 플레이어를 아래로 끌어내릴 때 부른다. 작은 창을 못 띄우면 아무 일도 안 한다
     private void browseAppWithPip() {
         browseAfterPip = true;
         if (!enterPip()) {
             browseAfterPip = false;
-            makeToast(R.string.video_detail_pip_unsupported);
         }
     }
 
@@ -1223,9 +1264,7 @@ public class VideoDetailActivity extends AppCompatActivity {
         // 작은 창에서는 영상만 보이게 (앱바·평가 목록 숨김). 돌아오면 원래대로
         if (inPip && browseAfterPip) {
             browseAfterPip = false;
-            Intent main = new Intent(this, MainActivity.class);
-            main.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
-            startActivity(main);
+            bringMainToFront();
         }
         if (!inPip && getLifecycle().getCurrentState() == androidx.lifecycle.Lifecycle.State.CREATED) {
             // 작은 창을 X로 닫음 → 이 화면도 끝낸다 (빈 화면이 최근 앱에 남지 않게)

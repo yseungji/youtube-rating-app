@@ -95,16 +95,6 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_m"
             android:text="@string/video_detail_open_youtube" />
-
-        <!-- 영상을 작은 창(화면 속 화면)으로 띄운 채 앱 메인으로 -->
-        <Button
-            android:id="@+id/video_browse_app"
-            style="@style/Widget.Viewit.Button.Secondary"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_s"
-            android:text="@string/video_detail_browse_app"
-            android:textColor="@color/brand_orange" />
     </LinearLayout>
 
     <View

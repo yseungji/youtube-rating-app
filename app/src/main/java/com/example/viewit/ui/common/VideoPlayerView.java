@@ -3,7 +3,9 @@ package com.example.viewit.ui.common;
 import android.content.Context;
 import android.util.AttributeSet;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
@@ -48,6 +50,14 @@ public class VideoPlayerView extends FrameLayout {
         void onExitFullscreen();
     }
 
+    // 플레이어를 아래로 끌어내렸을 때 알린다 (장주원). YouTube 앱처럼 영상을 작은 창으로 내릴 때 쓴다.
+    // canSwipeDown()이 false면(쇼츠·전체화면 등) 손가락을 대는 순간부터 끌기를 보지 않고 터치를 플레이어에 그대로 넘긴다.
+    public interface OnSwipeDownListener {
+        boolean canSwipeDown();
+
+        void onSwipeDown();
+    }
+
     private final ViewVideoPlayerBinding binding;
     private String videoId;
     private boolean initialized;
@@ -66,12 +76,25 @@ public class VideoPlayerView extends FrameLayout {
     @Nullable
     private Function0<Unit> exitFullscreenAction;
 
+    // 아래로 끌기 (장주원): 이만큼(dp) 아래로, 옆보다 세로로 2배 넘게 움직이면 끌어내린 것으로 본다
+    private static final float SWIPE_DOWN_DP = 64f;
+    @Nullable
+    private OnSwipeDownListener swipeDownListener;
+    private final int touchSlop;
+    private final float swipeDownDistance;
+    private float swipeStartX;
+    private float swipeStartY;
+    private boolean swipeTracking;   // 이번 손가락에서 아래로 끌기를 보고 있는지
+    private boolean swipeHandled;    // 이번 손가락은 끌어내리기로 썼으니 손을 뗄 때까지 플레이어에 안 넘김
+
     public VideoPlayerView(@NonNull Context context) {
         this(context, null);
     }
 
     public VideoPlayerView(@NonNull Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
+        touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
+        swipeDownDistance = SWIPE_DOWN_DP * context.getResources().getDisplayMetrics().density;
         binding = ViewVideoPlayerBinding.inflate(LayoutInflater.from(context), this);
         binding.playerOpenYoutube.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -94,6 +117,57 @@ public class VideoPlayerView extends FrameLayout {
 
     public void setOnPlaybackEndedListener(@Nullable OnPlaybackEndedListener listener) {
         this.playbackEndedListener = listener;
+    }
+
+    public void setOnSwipeDownListener(@Nullable OnSwipeDownListener listener) {
+        this.swipeDownListener = listener;
+    }
+
+    // 플레이어 안은 YouTube 웹뷰라 터치를 웹뷰가 먼저 가져간다. 그래서 웹뷰에 넘기기 전(dispatchTouchEvent)에
+    // 아래로 끄는지만 지켜보고, 끌어내렸으면 웹뷰에는 취소를 보내고 남은 터치는 삼킨다.
+    // 누르기(재생·일시정지)와 진행 바를 옆으로 끌기는 그대로 웹뷰로 간다.
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                swipeStartX = event.getX();
+                swipeStartY = event.getY();
+                swipeHandled = false;
+                swipeTracking = swipeDownListener != null && swipeDownListener.canSwipeDown();
+                break;
+            case MotionEvent.ACTION_MOVE:
+                if (swipeTracking && !swipeHandled) {
+                    float dx = event.getX() - swipeStartX;
+                    float dy = event.getY() - swipeStartY;
+                    if (dy >= swipeDownDistance && dy > Math.abs(dx) * 2) {
+                        swipeTracking = false;
+                        swipeHandled = true;
+                        MotionEvent cancel = MotionEvent.obtain(event);
+                        cancel.setAction(MotionEvent.ACTION_CANCEL);
+                        super.dispatchTouchEvent(cancel);
+                        cancel.recycle();
+                        if (swipeDownListener != null) {
+                            swipeDownListener.onSwipeDown();
+                        }
+                        return true;
+                    }
+                    // 옆으로 끌거나(진행 바) 위로 끌면 이번 손가락은 더 보지 않는다
+                    if ((Math.abs(dx) > touchSlop && Math.abs(dx) > dy) || dy < -touchSlop) {
+                        swipeTracking = false;
+                    }
+                }
+                break;
+            default:
+                break;
+        }
+        if (swipeHandled) {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                swipeHandled = false;
+            }
+            return true;
+        }
+        return super.dispatchTouchEvent(event);
     }
 
     // 전체화면 중이면 끝내고 true. 전체화면이 아니면 아무것도 안 하고 false (뒤로 가기 처리용)

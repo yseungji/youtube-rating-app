@@ -111,28 +111,45 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical" />
 
-            <!-- 좋아하는 채널 -->
-            <TextView
+            <!-- 좋아하는 채널 (장주원, 2026-12-06): 제목 오른쪽에 기준("내가 ★4 이상 준 영상"),
+                 아래에 영상 상세와 같은 모양의 채널 카드(item_taste_channel)를 코드에서 붙인다 -->
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_xl"
-                android:text="@string/taste_section_channels"
-                android:textAppearance="@style/TextAppearance.Viewit.Section" />
+                android:baselineAligned="true"
+                android:orientation="horizontal">
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/taste_channels_hint"
-                android:textAppearance="@style/TextAppearance.Viewit.Meta" />
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/taste_section_channels"
+                    android:textAppearance="@style/TextAppearance.Viewit.Section" />
 
-            <TextView
+                <TextView
+                    android:id="@+id/taste_channels_hint"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/space_s"
+                    android:textAppearance="@style/TextAppearance.Viewit.Meta"
+                    tools:text="@string/taste_channels_hint_mine" />
+            </LinearLayout>
+
+            <LinearLayout
                 android:id="@+id/taste_channels"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+            <TextView
+                android:id="@+id/taste_channels_none"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_s"
-                android:lineSpacingExtra="6dp"
-                android:textAppearance="@style/TextAppearance.Viewit.Body"
-                tools:text="침착맨 · 4개\n감스트 · 2개" />
+                android:text="@string/taste_channels_none"
+                android:textAppearance="@style/TextAppearance.Viewit.Meta"
+                android:visibility="gone" />
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 

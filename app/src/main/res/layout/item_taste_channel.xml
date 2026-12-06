@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 프로필 성향 탭 "좋아하는 채널" 카드 (장주원, 2026-12-06).
+     영상 상세 채널 카드(item_video_detail_header의 알약 + 주황 테두리)와 같은 모양:
+     채널 사진(동그라미) + 이름 + "구독자 41만명 · 영상 4개" -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="@dimen/space_s"
+    android:background="@drawable/bg_channel_pill"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingVertical="@dimen/space_s"
+    android:paddingStart="@dimen/space_s"
+    android:paddingEnd="@dimen/space_l">
+
+    <ImageView
+        android:id="@+id/taste_channel_avatar"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:importantForAccessibility="no"
+        android:src="@drawable/avatar_default" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/space_s"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/taste_channel_name"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textAppearance="@style/TextAppearance.Viewit.Body.Strong"
+            tools:text="침착맨" />
+
+        <TextView
+            android:id="@+id/taste_channel_meta"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textAppearance="@style/TextAppearance.Viewit.Meta"
+            tools:text="구독자 41.2만명 · 영상 4개" />
+    </LinearLayout>
+</LinearLayout>

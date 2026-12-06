@@ -38,6 +38,11 @@ public class RatingStatisticsView extends LinearLayout {
         setStats(0, 0, null);
     }
 
+    // 아래 안내 문장("영상에 남겨진 별점 분포를 확인해 보세요.")을 보일지. 기본은 보임, 프로필 성향 탭은 숨김
+    public void setFooterVisible(boolean visible) {
+        binding.statsFooter.setVisibility(visible ? VISIBLE : GONE);
+    }
+
     // videos 문서의 집계값으로 채운다
     public void setStats(Video video) {
         setStats(video.getRatingAverage(), video.getPublicRatingCount(), video.getRatingDistribution());

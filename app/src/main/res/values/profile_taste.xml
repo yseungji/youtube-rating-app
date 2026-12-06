@@ -23,20 +23,23 @@
     <string name="taste_summary_meta">평균 ★ %1$s · 공개 평가 %2$d개</string>
     <string name="taste_section_stats">별점 분포</string>
     <string name="taste_section_tags">선호 태그</string>
-    <!-- %1$d = 필요한 개수(10), %2$d = 지금 공개 평가 수 -->
-    <string name="taste_tags_need_more">공개 평가가 %1$d개 이상이면 선호 태그를 보여 드려요 (지금 %2$d개)</string>
+    <!-- 평가 10개부터 보여요 · 지금 7개 (%1$d = 필요한 개수, %2$d = 지금 공개 평가 수) -->
+    <string name="taste_tags_need_more">평가 %1$d개부터 보여요 · 지금 %2$d개</string>
     <string name="taste_tags_none">높게 평가한 영상에 #태그가 아직 없어요</string>
     <string name="taste_section_categories">자주 평가하는 카테고리</string>
     <string name="taste_section_channels">좋아하는 채널</string>
-    <string name="taste_channels_hint">4점 이상 준 영상이 많은 채널이에요</string>
+    <!-- 좋아하는 채널 제목 오른쪽: 프로필 주인이 4점 이상 준 영상으로 센다 -->
+    <string name="taste_channels_hint_mine">내가 ★4 이상 준 영상</string>
+    <string name="taste_channels_hint_other">이 사람이 ★4 이상 준 영상</string>
     <string name="taste_channels_none">아직 4점 이상 준 영상이 없어요</string>
     <string name="taste_section_match">나와의 취향</string>
     <!-- 같이 평가한 영상 5개 · 취향 82% 일치 -->
     <string name="taste_match">같이 평가한 영상 %1$d개 · 취향 %2$d%% 일치</string>
     <string name="taste_match_none">아직 같이 평가한 영상이 없어요</string>
-    <!-- 게임 · 40% -->
-    <string name="taste_share">%1$s · %2$d%%</string>
-    <!-- 침착맨 · 4개 -->
-    <string name="taste_channel_count">%1$s · %2$d개</string>
+    <!-- 카테고리 줄 오른쪽 비율: 40% -->
+    <string name="taste_percent">%1$d%%</string>
+    <!-- 채널 카드 아랫줄: "영상 4개" / 구독자 수를 받으면 "구독자 41만명 · 영상 4개" -->
+    <string name="taste_channel_count">영상 %1$d개</string>
+    <string name="taste_channel_meta">%1$s · 영상 %2$d개</string>
     <string name="taste_category_other">기타</string>
 </resources>

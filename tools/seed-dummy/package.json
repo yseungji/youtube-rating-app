@@ -1,0 +1,12 @@
+{
+  "name": "viewit-seed-dummy",
+  "description": "Viewit 시연용 더미 사용자·평가 만들기/지우기 (관리자 권한 스크립트, 앱에는 들어가지 않음)",
+  "private": true,
+  "scripts": {
+    "seed": "node seed.js",
+    "delete": "node seed.js --delete"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0"
+  }
+}

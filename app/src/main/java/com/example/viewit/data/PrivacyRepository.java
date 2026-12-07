@@ -16,7 +16,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 // 구독 채널 공개 범위 (6.3·8.2). users/{uid}/settings/privacy 문서 하나.
-// 값은 public(전체 공개) / followers(팔로워만) / private(나만 보기). 문서나 값이 없으면 전체 공개로 본다.
+// 값은 public(전체 공개) / followers(팔로워만) / private(나만 보기). 문서나 값이 없으면 나만 보기로 본다 (2026-12-07 전체 공개에서 바꿈).
 // 실제로 막는 것은 firestore.rules(subscriptions 읽기)다.
 // 2026-11-29: 보관함·최근 본 영상은 본인만 보도록 바뀌어 공개 범위에서 뺐다 (예전 문서에 남은 값은 쓰지 않음).
 public class PrivacyRepository {
@@ -27,7 +27,7 @@ public class PrivacyRepository {
     public static final String PUBLIC = "public";
     public static final String FOLLOWERS = "followers";
     public static final String PRIVATE = "private";
-    public static final String DEFAULT = PUBLIC;
+    public static final String DEFAULT = PRIVATE;
 
     public static final String FIELD_SUBSCRIPTIONS = "subscriptionVisibility";
 
@@ -39,7 +39,7 @@ public class PrivacyRepository {
 
     private final FirebaseFirestore db = FirebaseFirestore.getInstance();
 
-    // uid의 구독 채널 공개 범위 (없으면 전체 공개)
+    // uid의 구독 채널 공개 범위 (없으면 나만 보기)
     public void loadSubscriptionVisibility(@NonNull String uid, @NonNull Callback<String> callback) {
         privacyRef(uid).get()
             .addOnSuccessListener(doc -> callback.onSuccess(valueOf(doc, FIELD_SUBSCRIPTIONS)))

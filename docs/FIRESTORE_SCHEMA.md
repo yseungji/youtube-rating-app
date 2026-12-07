@@ -46,7 +46,7 @@ Firestore
 |       |   `-- privacy [고정 문서]
 |       |       |-- watchHistoryVisibility: String   (2026-11-29부터 안 씀: 시청 기록은 본인만)
 |       |       |-- watchLaterVisibility: String     (2026-11-29부터 안 씀: 나중에 보기는 본인만)
-|       |       |-- subscriptionVisibility: String   구독 채널 공개 범위 (없으면 전체 공개)
+|       |       |-- subscriptionVisibility: String   구독 채널 공개 범위 (없으면 나만 보기, 2026-12-07)
 |       |       `-- updatedAt: Timestamp
 |       |
 |       |-- integrations [본인 연동 정보]

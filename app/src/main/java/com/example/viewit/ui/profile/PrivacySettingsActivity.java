@@ -51,8 +51,8 @@ public class PrivacySettingsActivity extends AppCompatActivity {
     private void onSubscriptionsChanged(@IdRes int checkedId) {
         if (showingSaved) return;
         String value = checkedId == R.id.privacy_subscriptions_followers ? PrivacyRepository.FOLLOWERS
-            : checkedId == R.id.privacy_subscriptions_private ? PrivacyRepository.PRIVATE
-            : PrivacyRepository.PUBLIC;
+            : checkedId == R.id.privacy_subscriptions_public ? PrivacyRepository.PUBLIC
+            : PrivacyRepository.PRIVATE;
         privacyRepository.save(myUid, PrivacyRepository.FIELD_SUBSCRIPTIONS, value, new PrivacyRepository.Callback<Void>() {
             @Override
             public void onSuccess(Void result) {
@@ -67,7 +67,7 @@ public class PrivacySettingsActivity extends AppCompatActivity {
         });
     }
 
-    // 저장된 값(없으면 전체 공개)을 라디오 버튼에 채운다
+    // 저장된 값(없으면 나만 보기)을 라디오 버튼에 채운다
     private void loadSaved() {
         privacyRepository.loadSubscriptionVisibility(myUid, new PrivacyRepository.Callback<String>() {
             @Override
@@ -88,8 +88,8 @@ public class PrivacySettingsActivity extends AppCompatActivity {
 
     private static int buttonOf(String value) {
         if (PrivacyRepository.FOLLOWERS.equals(value)) return R.id.privacy_subscriptions_followers;
-        if (PrivacyRepository.PRIVATE.equals(value)) return R.id.privacy_subscriptions_private;
-        return R.id.privacy_subscriptions_public;
+        if (PrivacyRepository.PUBLIC.equals(value)) return R.id.privacy_subscriptions_public;
+        return R.id.privacy_subscriptions_private;
     }
 
     private void applySystemBarPadding() {

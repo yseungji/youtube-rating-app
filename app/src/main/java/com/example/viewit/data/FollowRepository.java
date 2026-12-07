@@ -8,6 +8,7 @@ import com.example.viewit.data.model.FirestorePaths;
 import com.example.viewit.data.model.Follow;
 import com.example.viewit.data.model.FollowListItem;
 import com.example.viewit.data.model.Rating;
+import com.example.viewit.data.model.SimilarUser;
 import com.google.android.gms.tasks.Task;
 import com.google.android.gms.tasks.Tasks;
 import com.google.firebase.Timestamp;
@@ -40,6 +41,10 @@ public class FollowRepository {
     private static final int MAX_LIST_SIZE = 100;       // 목록은 최근 100명까지 (시연 규모)
     private static final int MAX_RECOMMEND = 10;        // 온보딩 추천 인원
     private static final int MAX_RECOMMEND_SCAN = 300;  // 추천 계산에 읽는 공개 평가 수 (시연 규모)
+    private static final int MAX_MY_RATINGS_SCAN = 200; // 취향 비슷한 사람: 읽는 내 평가 수
+    private static final int MAX_SIMILAR_SCAN = 500;    // 취향 비슷한 사람: 읽는 남의 공개 평가 수 (시연 규모)
+    private static final int MIN_COMMON_RATINGS = 2;    // 같이 평가한 영상이 이만큼은 있어야 추천
+    private static final int MAX_SIMILAR = 15;          // 피드 카드에 올릴 최대 인원
 
     public interface Callback<T> {
         void onSuccess(T result);
@@ -282,6 +287,116 @@ public class FollowRepository {
                 Log.w(TAG, "recommend failed", e);
                 callback.onError(e);
             });
+    }
+
+    // ---------- 피드 중간 "나와 취향이 비슷한 사람" ----------
+
+    // 1) 내 평가(공개·나만 보기 모두, 내 기기에서만 비교에 씀) 중 최근 30개 영상을 고른다
+    // 2) 그 영상들에 다른 사람이 남긴 공개 평가를 읽는다 (인덱스: videoId, visibility)
+    // 3) 사람마다 같이 평가한 영상 수와 별점 차이로 일치도를 계산한다 (성향 탭과 같은 식)
+    // 4) 같이 평가한 영상이 2개 이상인 사람만, 일치도 높은 순 → 같이 평가한 수 많은 순으로 최대 15명.
+    //    나·이미 팔로우한 사람·내가 차단한 사람·탈퇴한 사람은 뺀다
+    public void loadSimilarUsers(@NonNull String myUid, @NonNull Callback<List<SimilarUser>> callback) {
+        db.collection(FirestorePaths.RATINGS)
+            .whereEqualTo("userId", myUid)
+            .limit(MAX_MY_RATINGS_SCAN)
+            .get()
+            .continueWithTask(task -> {
+                List<Rating> mine = new ArrayList<>();
+                for (DocumentSnapshot doc : task.getResult().getDocuments()) {
+                    Rating r = doc.toObject(Rating.class);
+                    if (r != null && r.getVideoId() != null && Rating.isValidScore(r.getScore())) mine.add(r);
+                }
+                // 최근에 고친 평가부터 (시각이 아직 없으면 뒤로)
+                mine.sort((a, b) -> {
+                    Timestamp ta = a.getUpdatedAt(), tb = b.getUpdatedAt();
+                    if (ta == null && tb == null) return 0;
+                    if (ta == null) return 1;
+                    if (tb == null) return -1;
+                    return tb.compareTo(ta);
+                });
+                Map<String, Double> myScores = new HashMap<>();
+                for (Rating r : mine) {
+                    if (myScores.size() >= MAX_IDS_PER_QUERY) break;
+                    if (!myScores.containsKey(r.getVideoId())) myScores.put(r.getVideoId(), r.getScore());
+                }
+                if (myScores.size() < MIN_COMMON_RATINGS) {
+                    return Tasks.forResult(new ArrayList<SimilarUser>());   // 비교할 평가가 너무 적다
+                }
+                return db.collection(FirestorePaths.RATINGS)
+                    .whereIn("videoId", new ArrayList<>(myScores.keySet()))
+                    .whereEqualTo("visibility", Rating.VISIBILITY_PUBLIC)
+                    .limit(MAX_SIMILAR_SCAN)
+                    .get()
+                    .continueWithTask(others -> rankSimilar(myUid, myScores, others.getResult()));
+            })
+            .addOnSuccessListener(callback::onSuccess)
+            .addOnFailureListener(e -> {
+                Log.w(TAG, "similar users failed", e);
+                callback.onError(e);
+            });
+    }
+
+    private Task<List<SimilarUser>> rankSimilar(String myUid, Map<String, Double> myScores, QuerySnapshot others) {
+        Map<String, double[]> stats = new HashMap<>();   // uid → {별점 차이 합, 같이 평가한 수}
+        for (DocumentSnapshot doc : others.getDocuments()) {
+            String author = doc.getString("userId");
+            String videoId = doc.getString("videoId");
+            Double score = doc.getDouble("score");
+            if (author == null || author.equals(myUid) || videoId == null || score == null) continue;
+            Double my = myScores.get(videoId);
+            if (my == null || !Rating.isValidScore(score)) continue;
+            double[] s = stats.get(author);
+            if (s == null) {
+                s = new double[2];
+                stats.put(author, s);
+            }
+            s[0] += Math.abs(my - score);
+            s[1] += 1;
+        }
+        double maxDiff = Rating.MAX_SCORE - Rating.MIN_SCORE;
+        Map<String, Integer> match = new HashMap<>();
+        Map<String, Integer> common = new HashMap<>();
+        List<String> candidates = new ArrayList<>();
+        for (Map.Entry<String, double[]> e : stats.entrySet()) {
+            int count = (int) e.getValue()[1];
+            if (count < MIN_COMMON_RATINGS) continue;
+            match.put(e.getKey(), (int) Math.round(100 - (e.getValue()[0] / count) / maxDiff * 100));
+            common.put(e.getKey(), count);
+            candidates.add(e.getKey());
+        }
+        candidates.sort((a, b) -> {
+            int byMatch = Integer.compare(match.get(b), match.get(a));
+            return byMatch != 0 ? byMatch : Integer.compare(common.get(b), common.get(a));
+        });
+        if (candidates.isEmpty()) {
+            return Tasks.forResult(new ArrayList<>());
+        }
+        if (candidates.size() > MAX_IDS_PER_QUERY) {
+            candidates = new ArrayList<>(candidates.subList(0, MAX_IDS_PER_QUERY));
+        }
+        List<String> ordered = candidates;
+        Task<Set<String>> blockedTask = blockRepository.blockedIdsTask(myUid);
+        Task<Set<String>> followingTask = loadFollowingIds(myUid);
+        Task<Map<String, DocumentSnapshot>> usersTask = loadUsers(ordered);
+        return Tasks.whenAll(blockedTask, followingTask, usersTask).continueWith(done -> {
+            if (!done.isSuccessful()) {
+                throw done.getException() != null ? done.getException() : new IllegalStateException("load failed");
+            }
+            Set<String> blocked = blockedTask.getResult();
+            Set<String> following = followingTask.getResult();
+            Map<String, DocumentSnapshot> users = usersTask.getResult();
+            List<SimilarUser> result = new ArrayList<>();
+            for (String uid : ordered) {
+                if (result.size() >= MAX_SIMILAR) break;
+                if (blocked.contains(uid) || following.contains(uid)) continue;
+                DocumentSnapshot user = users.get(uid);
+                if (user == null || !user.exists()) continue;   // 탈퇴한 사용자
+                result.add(new SimilarUser(uid, user.getString("displayName"), user.getString("username"),
+                    user.getString("photoUrl"), match.get(uid), common.get(uid)));
+            }
+            return result;
+        });
     }
 
     private Task<List<FollowListItem>> buildItems(List<String> uids, String myUid) {

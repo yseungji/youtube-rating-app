@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "나와 취향이 비슷한 사람" 카드 안의 한 사람 (SimilarUserAdapter).
+     사진 → 이름 → @아이디 → 취향 N% 일치 배지 → 같이 평가한 영상 N개 → 팔로우 버튼. 카드를 누르면 프로필 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="148dp"
+    android:layout_height="wrap_content"
+    android:layout_marginEnd="@dimen/space_s"
+    android:background="@drawable/bg_card_outline"
+    android:gravity="center_horizontal"
+    android:orientation="vertical"
+    android:padding="@dimen/space_m">
+
+    <ImageView
+        android:id="@+id/similar_avatar"
+        android:layout_width="64dp"
+        android:layout_height="64dp"
+        android:contentDescription="@string/profile_avatar"
+        android:src="@drawable/avatar_default" />
+
+    <TextView
+        android:id="@+id/similar_name"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_s"
+        android:ellipsize="end"
+        android:gravity="center"
+        android:maxLines="1"
+        android:textAppearance="@style/TextAppearance.Viewit.Name" />
+
+    <TextView
+        android:id="@+id/similar_username"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:gravity="center"
+        android:maxLines="1"
+        android:textAppearance="@style/TextAppearance.Viewit.Caption" />
+
+    <TextView
+        android:id="@+id/similar_match"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_s"
+        android:background="@drawable/bg_rating_pill"
+        android:paddingStart="@dimen/space_s"
+        android:paddingTop="2dp"
+        android:paddingEnd="@dimen/space_s"
+        android:paddingBottom="2dp"
+        android:textAppearance="@style/TextAppearance.Viewit.Caption"
+        android:textColor="@color/brand_orange" />
+
+    <TextView
+        android:id="@+id/similar_common"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_xs"
+        android:gravity="center"
+        android:textAppearance="@style/TextAppearance.Viewit.Caption" />
+
+    <Button
+        android:id="@+id/similar_follow"
+        style="@style/Widget.Viewit.Button.Small"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_s"
+        android:text="@string/follow" />
+</LinearLayout>

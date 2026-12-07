@@ -9,6 +9,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.example.viewit.ui.common.AuthorViews;
 import com.example.viewit.ui.common.ProfileLinks;
 import com.example.viewit.databinding.ItemCommentHeaderBinding;
 
@@ -23,6 +24,8 @@ public class CommentHeaderAdapter extends RecyclerView.Adapter<CommentHeaderAdap
     @Nullable
     private String authorUid;   // 원본 평가 작성자. 받기 전에는 null이라 눌러도 아무 일 없음 (장주원)
     private String ratingText = "";
+    @Nullable
+    private String authorPhotoUrl;
     private String commentText = "";
     private boolean showEmpty = false;
     @StringRes
@@ -38,6 +41,13 @@ public class CommentHeaderAdapter extends RecyclerView.Adapter<CommentHeaderAdap
         this.authorMeta = authorMeta == null ? "" : authorMeta;
         this.ratingText = ratingText;
         this.commentText = commentText;
+        notifyHeaderChanged(before);
+    }
+
+    // 원본 평가 작성자의 프로필 사진 주소 (없으면 이니셜) (장주원)
+    public void setAuthorPhoto(@Nullable String authorPhotoUrl) {
+        int before = getItemCount();
+        this.authorPhotoUrl = authorPhotoUrl;
         notifyHeaderChanged(before);
     }
 
@@ -94,6 +104,7 @@ public class CommentHeaderAdapter extends RecyclerView.Adapter<CommentHeaderAdap
         b.commentsOriginalDivider.setVisibility(reviewVisibility);
         b.commentsOriginalAuthor.authorName.setText(authorName);
         b.commentsOriginalAuthor.authorAvatar.setText(avatarText);
+        AuthorViews.showPhoto(b.commentsOriginalAuthor, hasReview ? authorPhotoUrl : null);
         b.commentsOriginalAuthor.authorMeta.setText(authorMeta);
         ProfileLinks.bind(b.commentsOriginalAuthor.authorLink, hasReview ? authorUid : null);
         b.commentsOriginalRating.setText(ratingText);

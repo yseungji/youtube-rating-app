@@ -14,6 +14,7 @@ import androidx.core.content.ContextCompat;
 import androidx.core.widget.TextViewCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.example.viewit.ui.common.AuthorViews;
 import com.example.viewit.ui.common.ModerationMenuHelper;
 import com.example.viewit.ui.common.ProfileLinks;
 import com.example.viewit.R;
@@ -297,6 +298,7 @@ public class VideoDetailAdapter extends FirestorePagingAdapter<Rating, VideoDeta
             boundAuthorMeta = username == null || username.trim().isEmpty()
                     ? timeText : context.getString(R.string.author_meta, username, timeText);
             itemBinding.reviewAuthor.authorMeta.setText(boundAuthorMeta);
+            AuthorViews.showPhoto(itemBinding.reviewAuthor, profile == null ? null : profile.getPhotoUrl());   // 프로필 사진 (장주원)
         }
     }
 

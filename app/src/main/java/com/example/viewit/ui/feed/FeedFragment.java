@@ -45,6 +45,7 @@ import com.example.viewit.data.model.User;
 import com.example.viewit.data.model.Video;
 import com.example.viewit.databinding.FragmentFeedBinding;
 import com.example.viewit.databinding.ItemFeedPostBinding;
+import com.example.viewit.ui.common.AuthorViews;
 import com.example.viewit.ui.common.DurationFormat;
 import com.example.viewit.ui.common.RatingFormat;
 import com.example.viewit.ui.common.ThumbnailLoader;
@@ -109,6 +110,7 @@ public class FeedFragment extends Fragment {
     private final NotificationInboxRepository notificationInbox = new NotificationInboxRepository();
     private Set<String> appliedBlockedUserIds;
     private Set<String> appliedHiddenRatingIds;
+    private int seenProfileVersion = AuthorViews.profileVersion();
 
     // 피드 탭으로 돌아올 때마다 알림 종의 빨간 점과 차단·숨김 변경 여부를 다시 확인한다.
     @Override
@@ -116,6 +118,11 @@ public class FeedFragment extends Fragment {
         super.onResume();
         refreshNotificationDot();
         syncModerationFiltersOnResume();
+        // 프로필을 바꾸고 돌아왔으면 이미 그려 둔 카드의 작성자 칸을 다시 그린다 (장주원)
+        if (adapter != null && seenProfileVersion != AuthorViews.profileVersion()) {
+            seenProfileVersion = AuthorViews.profileVersion();
+            adapter.notifyDataSetChanged();
+        }
     }
     private final FirebaseFirestore db = FirebaseFirestore.getInstance();
 

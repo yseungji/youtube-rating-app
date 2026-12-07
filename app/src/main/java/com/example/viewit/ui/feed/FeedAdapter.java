@@ -12,6 +12,7 @@ import androidx.core.content.ContextCompat;
 import androidx.core.widget.TextViewCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.example.viewit.ui.common.AuthorViews;
 import com.example.viewit.ui.common.ProfileLinks;
 import com.example.viewit.R;
 import com.example.viewit.data.FeedPagingSamples;
@@ -313,6 +314,7 @@ class FeedViewHolder extends RecyclerView.ViewHolder {
                         ? timeText : context.getString(R.string.author_meta, username, timeText));
         itemBinding.feedQuote.reviewQuoteTitle.setText(
                 context.getString(R.string.review_quote_title, name));
+        AuthorViews.showPhoto(itemBinding.feedAuthor, user == null ? null : user.getPhotoUrl());   // 프로필 사진 (장주원)
     }
 
     private void loadAuthor(String userId, String timeText, int generation) {

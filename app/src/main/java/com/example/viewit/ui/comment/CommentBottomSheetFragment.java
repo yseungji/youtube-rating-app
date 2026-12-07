@@ -32,6 +32,7 @@ import com.example.viewit.data.model.FirestorePaths;
 import com.example.viewit.data.model.Rating;
 import com.example.viewit.data.model.User;
 import com.example.viewit.databinding.FragmentCommentBottomSheetBinding;
+import com.example.viewit.ui.common.AuthorViews;
 import com.example.viewit.ui.common.RatingFormat;
 import com.example.viewit.ui.common.TimeAgoFormat;
 import com.example.viewit.ui.moderation.ModerationOptionsBottomSheetFragment;
@@ -555,6 +556,13 @@ public class CommentBottomSheetFragment extends BottomSheetDialogFragment {
     private void setupOriginalReviewHeader() {
         if (initialReviewScore > 0 && !TextUtils.isEmpty(initialAuthorName)) {
             bindOriginalReview(initialAuthorName, initialAuthorMeta, initialReviewScore, initialReviewComment);
+            // 이름은 넘겨받았으니 작성자(평가 ID {uid}_{videoId}의 앞부분)의 사진·프로필 이동만 채운다 (장주원)
+            int underscore = ratingId == null ? -1 : ratingId.indexOf('_');
+            if (underscore > 0) {
+                String authorUid = ratingId.substring(0, underscore);
+                headerAdapter.setAuthorUid(authorUid);
+                AuthorViews.load(authorUid, user -> headerAdapter.setAuthorPhoto(user.getPhotoUrl()));
+            }
             return;
         }
         if (TextUtils.isEmpty(ratingId)) {
@@ -609,6 +617,7 @@ public class CommentBottomSheetFragment extends BottomSheetDialogFragment {
                                         String meta = TextUtils.isEmpty(username)
                                                 ? timeText
                                                 : currentContext.getString(R.string.author_meta, username.trim(), timeText);
+                                        headerAdapter.setAuthorPhoto(user != null ? user.getPhotoUrl() : null);   // (장주원)
                                         bindOriginalReview(name, meta, score, reviewComment);
                                     }
                                 });

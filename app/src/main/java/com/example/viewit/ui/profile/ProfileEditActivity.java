@@ -17,6 +17,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.bumptech.glide.Glide;
+import com.example.viewit.ui.common.AuthorViews;
 import com.example.viewit.R;
 import com.example.viewit.data.ProfileRepository;
 import com.example.viewit.data.model.FirestorePaths;
@@ -193,6 +194,7 @@ public class ProfileEditActivity extends AppCompatActivity {
             new ProfileRepository.Callback<Void>() {
                 @Override
                 public void onSuccess(Void result) {
+                    AuthorViews.onProfileChanged(uid);   // 피드·댓글의 작성자 칸도 새 프로필로 (장주원)
                     onSaved();
                 }
 

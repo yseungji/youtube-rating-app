@@ -108,6 +108,42 @@
         <item name="drawableTint">@color/text_primary</item>
     </style>
 
+    <!-- 피드 카드 반응 아이콘 (좋아요·댓글·공유·나중에 보기). 글자 없이 아이콘만, 누르는 칸 44dp -->
+    <style name="Widget.Viewit.FeedAction" parent="">
+        <item name="android:layout_width">44dp</item>
+        <item name="android:layout_height">44dp</item>
+        <item name="android:padding">10dp</item>
+        <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
+        <item name="tint">@color/text_primary</item>
+    </style>
+
+    <!-- 피드 카드 좋아요·댓글: 아이콘 + 옆 숫자를 한 번에 누르는 칸 -->
+    <style name="Widget.Viewit.FeedActionGroup" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">44dp</item>
+        <item name="android:minWidth">44dp</item>
+        <item name="android:paddingStart">10dp</item>
+        <item name="android:paddingEnd">10dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:background">?attr/selectableItemBackground</item>
+    </style>
+
+    <style name="Widget.Viewit.FeedActionIcon" parent="">
+        <item name="android:layout_width">24dp</item>
+        <item name="android:layout_height">24dp</item>
+        <item name="android:importantForAccessibility">no</item>
+        <item name="tint">@color/text_primary</item>
+    </style>
+
+    <style name="Widget.Viewit.FeedActionCount" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">6dp</item>
+        <item name="android:textAppearance">@style/TextAppearance.Viewit.Body.Strong</item>
+        <item name="android:visibility">gone</item>
+    </style>
+
     <!-- 설정 화면 (6.3, Figma 10 · 설정) -->
     <!-- 섹션 제목 ("계정", "정보" 등). 회색 작은 글자 -->
     <style name="Viewit.SettingsSectionTitle" parent="">

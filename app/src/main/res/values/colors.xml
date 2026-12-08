@@ -9,6 +9,7 @@
     <color name="action_primary">#FF111111</color>     <!-- 주요 행동 (검정 버튼·선택 칩) -->
     <color name="action_soft">#FFF5F5F5</color>        <!-- 선택 배경 (기본 칩·아바타) -->
     <color name="positive">#FFFF4F3D</color>           <!-- 긍정 반응 (별점·좋아요, 코랄) -->
+    <color name="positive_pill">#FFFFECE9</color>      <!-- 피드 별점 알약 바탕 (연한 코랄) -->
     <color name="positive_soft">#FFF4F4F4</color>      <!-- 긍정 배경 -->
     <color name="negative">#FFFF3040</color>           <!-- 부정 반응 (오류·탈퇴) -->
     <color name="attention">#FFF0EDE8</color>          <!-- 따뜻한 강조 -->

@@ -336,6 +336,32 @@ public class FeedFragment extends Fragment {
                     }
                 });
 
+        // 댓글 창에서 댓글·답글을 등록하면 그 카드의 댓글 수를 새로고침 없이 바로 +1 (장주원).
+        // 댓글 창은 저장에 성공하면 이미 결과를 보내고 있고, 영상 상세(VideoDetailActivity)도 같은 방식으로 받는다.
+        getChildFragmentManager().setFragmentResultListener(
+                CommentBottomSheetFragment.REQUEST_KEY,
+                getViewLifecycleOwner(),
+                new FragmentResultListener() {
+                    @Override
+                    public void onFragmentResult(@NonNull String requestKey, @NonNull Bundle result) {
+                        String ratingId = result.getString(CommentBottomSheetFragment.RESULT_RATING_ID, "");
+                        boolean added = result.getBoolean(CommentBottomSheetFragment.RESULT_COMMENT_ADDED, false);
+                        if (!added || ratingId.isEmpty()) {
+                            return;
+                        }
+                        for (int i = 0; i < feedRatings.size(); i++) {
+                            Rating rating = feedRatings.get(i);
+                            if (ratingId.equals(rating.getId())) {
+                                rating.setCommentCount(rating.getCommentCount() + 1);
+                                if (adapter != null) {
+                                    adapter.notifyRatingChanged(i, FeedAdapter.PAYLOAD_COUNTS_CHANGED);
+                                }
+                                break;
+                            }
+                        }
+                    }
+                });
+
         // 상단: 내 아이디, 종 → 받은 알림
         showMyUsername();
         binding.feedNotifications.setOnClickListener(v ->

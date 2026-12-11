@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 피드 카드 별점 알약 "★ 4.5": 연한 코랄 바탕 (장주원) -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/positive_pill" />
+    <corners android:radius="999dp" />
+</shape>

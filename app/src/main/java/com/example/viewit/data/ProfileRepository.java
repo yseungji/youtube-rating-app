@@ -18,7 +18,6 @@ import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
-import com.google.firebase.firestore.FirebaseFirestoreException;
 import com.google.firebase.storage.FirebaseStorage;
 import com.google.firebase.storage.StorageMetadata;
 import com.google.firebase.storage.StorageReference;
@@ -50,10 +49,19 @@ public class ProfileRepository {
             .addOnFailureListener(callback::onError);
     }
 
-    // 다른 사람이 쓰는 아이디로 바꾸려 해서 저장이 거절됐는지
+    // 다른 사람이 쓰는 아이디일 때 트랜잭션 안에서 던지는 오류.
+    // FirebaseFirestoreException(ALREADY_EXISTS)로 던지면 Firestore가 "다시 해 볼 만한 오류"로 보고
+    // 트랜잭션을 몇 번이나 다시 돌려서(점점 오래 기다리며) 안내가 10초쯤 늦게 떴다.
+    // Firestore 오류가 아닌 이 오류는 다시 돌리지 않고 바로 실패로 끝난다.
+    public static class UsernameTakenException extends RuntimeException {
+        public UsernameTakenException() {
+            super("username already taken");
+        }
+    }
+
+    // 다른 사람이 쓰는 아이디로 저장하려 해서 거절됐는지 (3.2 프로필 만들기, 6.3 프로필 편집)
     public static boolean isUsernameTaken(Exception e) {
-        return e instanceof FirebaseFirestoreException
-            && ((FirebaseFirestoreException) e).getCode() == FirebaseFirestoreException.Code.ALREADY_EXISTS;
+        return e instanceof UsernameTakenException || e.getCause() instanceof UsernameTakenException;
     }
 
     public void loadProfile(@NonNull String uid, @NonNull Callback<User> callback) {
@@ -109,7 +117,7 @@ public class ProfileRepository {
     }
 
     // 이름·아이디·소개(·사진 주소)를 저장한다. 사진을 바꾸지 않았으면 photoUrl은 null로 넘긴다.
-    // 아이디가 바뀌면 새 아이디를 예약하고(다른 사람 것이면 ALREADY_EXISTS) 옛 아이디 예약을 지운다.
+    // 아이디가 바뀌면 새 아이디를 예약하고(다른 사람 것이면 UsernameTakenException) 옛 아이디 예약을 지운다.
     public void saveProfile(@NonNull String uid, @Nullable String oldUsername,
                             @NonNull String name, @NonNull String username, @NonNull String intro,
                             @Nullable String photoUrl, @NonNull Callback<Void> callback) {
@@ -140,8 +148,7 @@ public class ProfileRepository {
                     // 트랜잭션에서는 읽기를 쓰기보다 먼저 한다
                     DocumentSnapshot existing = transaction.get(newNameRef);
                     if (existing.exists() && !uid.equals(existing.getString("uid"))) {
-                        throw new FirebaseFirestoreException("username already taken",
-                            FirebaseFirestoreException.Code.ALREADY_EXISTS);
+                        throw new UsernameTakenException();   // 다시 돌리지 않고 바로 실패
                     }
                     Map<String, Object> reservation = new HashMap<>();
                     reservation.put("uid", uid);

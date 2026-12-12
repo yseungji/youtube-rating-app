@@ -1,6 +1,9 @@
 package com.example.viewit.ui.common;
 
 import android.content.Context;
+import android.graphics.drawable.ClipDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.LayerDrawable;
 import android.util.AttributeSet;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -10,6 +13,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
 
 import com.example.viewit.R;
 import com.example.viewit.data.model.Rating;
@@ -29,6 +33,7 @@ public class StarRatingInputView extends LinearLayout {
     private static final int FULL_LEVEL = 10000;
 
     private final ImageView[] stars = new ImageView[Rating.MAX_SCORE];
+    private final ClipDrawable[] starClips = new ClipDrawable[Rating.MAX_SCORE];
     private final int touchSlop;
     private double score;                                // 0이면 아직 고르지 않음
     private float downX;
@@ -53,7 +58,19 @@ public class StarRatingInputView extends LinearLayout {
         int padding = dp(STAR_PADDING_DP);
         for (int i = 0; i < stars.length; i++) {
             ImageView star = new ImageView(context);
-            star.setImageResource(R.drawable.ic_star_partial);
+            // 별마다 독립된 Drawable/ClipDrawable을 만들어 리소스 캐시(ConstantState)로
+            // 다른 별이나 이전 화면의 채움 레벨이 새 별에 남지 않도록 한다.
+            Drawable empty = ContextCompat.getDrawable(context, R.drawable.ic_star_empty);
+            Drawable filled = ContextCompat.getDrawable(context, R.drawable.ic_star_filled);
+            if (empty != null && filled != null) {
+                Drawable emptyCopy = empty.mutate();
+                Drawable filledCopy = filled.mutate();
+                filledCopy.setLevel(0);
+                ClipDrawable clip = new ClipDrawable(filledCopy, Gravity.START, ClipDrawable.HORIZONTAL);
+                clip.setLevel(0);
+                star.setImageDrawable(new LayerDrawable(new Drawable[] { emptyCopy, clip }));
+                starClips[i] = clip;
+            }
             star.setPadding(padding, padding, padding, padding);
             star.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
             addView(star, new LayoutParams(width, height));
@@ -148,7 +165,11 @@ public class StarRatingInputView extends LinearLayout {
     private void updateStars() {
         for (int i = 0; i < stars.length; i++) {
             double fill = Math.max(0.0, Math.min(1.0, score - i));
-            stars[i].setImageLevel((int) Math.round(fill * FULL_LEVEL));
+            int level = (int) Math.round(fill * FULL_LEVEL);
+            if (starClips[i] != null) {
+                starClips[i].setLevel(level);
+                stars[i].invalidate();
+            }
         }
         if (score > 0.0) {
             setContentDescription(getContext().getString(

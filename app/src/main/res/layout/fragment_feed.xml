@@ -71,6 +71,18 @@
         android:layout_height="@dimen/divider"
         android:background="@color/border_default" />
 
+    <!-- 팔로우한 사람이 없어 관심 주제(또는 전체) 인기 평가를 대신 보여 줄 때 안내 한 줄 -->
+    <TextView
+        android:id="@+id/feed_notice"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/brand_orange_soft"
+        android:paddingHorizontal="@dimen/screen_padding"
+        android:paddingVertical="@dimen/space_s"
+        android:textAppearance="@style/TextAppearance.Viewit.Meta"
+        android:textColor="@color/text_primary"
+        android:visibility="gone" />
+
     <!-- 팔로잉 없음·평가 없음·조회 실패를 서로 구분해서 표시한다. -->
     <TextView
         android:id="@+id/feed_status"

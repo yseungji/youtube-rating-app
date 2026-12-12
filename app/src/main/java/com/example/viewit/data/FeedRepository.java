@@ -26,6 +26,10 @@ import java.util.Set;
 
 // 화면에 보여 줄 20개를 만든다. 실시간 구독 없이 당겨서 새로고침할 때만 처음부터 읽는다.
 // 최신순: 팔로잉 30명씩 여러 Query. 인기순: 전체 공개 평가 Query 하나.
+// 최신순인데 팔로우한 사람이 없으면(갓 가입한 사람): 빈 화면 대신 (김도엽)
+//   - 관심 주제를 골랐으면 그 주제의 공개 평가를 좋아요 많은 순으로
+//   - 안 골랐거나 그 주제에 평가가 없으면(또는 색인이 아직 없으면) 전체 공개 평가를 좋아요 많은 순으로
+//   관심 주제 평가를 다 보면 이어서 전체 인기 평가를 보여 준다 (이미 보여 준 평가는 빼고).
 public class FeedRepository {
     private static final String TAG = "FeedRepository";
     private static final int PAGE_SIZE = 20;
@@ -36,7 +40,13 @@ public class FeedRepository {
         void onPage(List<Rating> ratings, boolean hasMore);
         void onNoFollowing();
         void onError(@NonNull Exception error);
+
+        // 팔로우가 없어 대신 보여 주기 시작할 때. byInterests: 관심 주제 기준이면 true, 전체 인기면 false
+        default void onFallback(boolean byInterests) {
+        }
     }
+
+    private static final int MAX_INTEREST_CATEGORIES = 30;   // whereIn 한도
 
     // 묶음마다 "조회한 마지막 문서"와 "조회했지만 표시하지 않은 평가"를 따로 기억한다.
     private static class FeedGroup {
@@ -58,6 +68,9 @@ public class FeedRepository {
     private ModerationRepository.FilterSnapshot filterSnapshot = ModerationRepository.FilterSnapshot.empty();
     private boolean latest;
     private boolean loading;
+    private boolean fallback;          // 팔로우가 없어 대신 보여 주는 중 (좋아요 순으로 정렬)
+    private boolean byInterests;       // 대신 보여 주는 게 관심 주제 기준인지
+    private boolean popularAdded;      // 전체 인기 평가 묶음을 이미 붙였는지
     private boolean followingReady;
     private String sessionUid = "";
     private int generation;
@@ -67,6 +80,9 @@ public class FeedRepository {
         generation++;
         loading = false;
         followingReady = false;
+        fallback = false;
+        byInterests = false;
+        popularAdded = false;
         groups.clear();
         pendingPage.clear();
         selectedIds.clear();
@@ -173,14 +189,63 @@ public class FeedRepository {
                         Log.d(TAG, "팔로잉 조회 완료: authors=" + ids.size()
                                 + ", groups=" + groups.size());
                         if (groups.isEmpty()) {
-                            loading = false;
-                            callback.onNoFollowing();
+                            startFallback(request, callback);
                         } else {
                             buildPage(request, callback);
                         }
                     }
                 })
                 .addOnFailureListener(error -> fail(request, callback, error));
+    }
+
+    // 팔로우가 없을 때: 내 관심 주제(users.categoryIds)를 읽어 그 주제의 인기 평가부터
+    private void startFallback(int request, Callback callback) {
+        fallback = true;
+        db.collection(FirestorePaths.USERS).document(sessionUid).get()
+                .addOnCompleteListener(task -> {
+                    if (!isCurrent(request)) {
+                        return;
+                    }
+                    List<String> categories = new ArrayList<>();
+                    if (task.isSuccessful() && task.getResult() != null) {
+                        Object value = task.getResult().get("categoryIds");
+                        if (value instanceof List) {
+                            for (Object id : (List<?>) value) {
+                                if (id instanceof String && !((String) id).isEmpty()
+                                        && categories.size() < MAX_INTEREST_CATEGORIES) {
+                                    categories.add((String) id);
+                                }
+                            }
+                        }
+                    }
+                    if (categories.isEmpty()) {
+                        addPopularGroup();
+                    } else {
+                        byInterests = true;
+                        groups.add(new FeedGroup(publicRatings().whereIn("categoryId", categories)
+                                .orderBy("likeCount", Query.Direction.DESCENDING)));
+                    }
+                    Log.d(TAG, "팔로우 없음 → 대신 보여 주기: interests=" + categories.size());
+                    callback.onFallback(byInterests);
+                    buildPage(request, callback);
+                });
+    }
+
+    private void addPopularGroup() {
+        if (popularAdded) {
+            return;
+        }
+        popularAdded = true;
+        groups.add(new FeedGroup(publicRatings().orderBy("likeCount", Query.Direction.DESCENDING)));
+    }
+
+    private boolean allGroupsDone() {
+        for (FeedGroup group : groups) {
+            if (!group.remaining.isEmpty() || !group.exhausted) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private void buildPage(int request, Callback callback) {
@@ -211,6 +276,11 @@ public class FeedRepository {
                 }
             }
             if (newest == null) {
+                // 관심 주제 평가를 다 봤으면 이어서 전체 인기 평가 (이미 보여 준 평가는 selectedIds로 빠진다)
+                if (fallback && byInterests && !popularAdded && allGroupsDone()) {
+                    addPopularGroup();
+                    continue;
+                }
                 break;
             }
             Rating rating = newest.remaining.remove(0);
@@ -310,7 +380,7 @@ public class FeedRepository {
 
     private int compare(Rating left, Rating right) {
         int result;
-        if (latest) {
+        if (latest && !fallback) {
             Timestamp a = left.getCreatedAt();
             Timestamp b = right.getCreatedAt();
             result = a == null ? (b == null ? 0 : 1) : b == null ? -1 : b.compareTo(a);
@@ -324,6 +394,19 @@ public class FeedRepository {
 
     private void fail(int request, Callback callback, Exception error) {
         if (!isCurrent(request)) {
+            return;
+        }
+        // 관심 주제 평가를 못 읽었으면(콘솔에 색인이 아직 없을 때 등) 전체 인기 평가로 대신한다
+        if (fallback && byInterests && !popularAdded) {
+            Log.w(TAG, "관심 주제 평가 조회 실패 → 전체 인기 평가로", error);
+            groups.clear();
+            pendingPage.clear();
+            byInterests = false;
+            addPopularGroup();
+            if (selectedIds.isEmpty()) {
+                callback.onFallback(false);
+            }
+            buildPage(request, callback);
             return;
         }
         loading = false;

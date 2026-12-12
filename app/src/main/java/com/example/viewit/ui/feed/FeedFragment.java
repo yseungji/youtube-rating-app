@@ -425,6 +425,7 @@ public class FeedFragment extends Fragment {
         if (adapter != null) {
             adapter.clear();
         }
+        binding.feedNotice.setVisibility(View.GONE);   // 팔로우가 없을 때만 onFallback에서 다시 켠다
 
         if (latest && FirebaseAuth.getInstance().getCurrentUser() == null) {
             hasMore = false;
@@ -632,6 +633,17 @@ public class FeedFragment extends Fragment {
                         }
                     }
                 });
+            }
+
+            // 팔로우가 없어 관심 주제(또는 전체) 인기 평가를 대신 보여 줄 때 맨 위 안내 한 줄 (김도엽)
+            @Override
+            public void onFallback(boolean byInterests) {
+                if (!isCurrent()) {
+                    return;
+                }
+                binding.feedNotice.setText(byInterests
+                        ? R.string.feed_fallback_interests : R.string.feed_fallback_popular);
+                binding.feedNotice.setVisibility(View.VISIBLE);
             }
 
             @Override

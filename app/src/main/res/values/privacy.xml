@@ -2,7 +2,7 @@
 <!-- 설정 → 공개 범위 (6.3·8.2). 구독 채널을 누구에게 보여 줄지 -->
 <resources>
     <string name="privacy_title">공개 범위</string>
-    <string name="privacy_intro">다른 사람이 내 프로필에서 볼 수 있는 목록을 정해요. 처음에는 전체 공개예요.</string>
+    <string name="privacy_intro">다른 사람이 내 프로필에서 볼 수 있는 목록을 정해요. 처음에는 나만 보기예요.</string>
 
     <string name="privacy_subscriptions">구독 채널</string>
     <string name="privacy_subscriptions_desc">YouTube를 연동하면 내가 구독한 채널이 프로필에 보여요</string>

@@ -150,9 +150,14 @@ const setSubscription = () => env.withSecurityRulesDisabled(async (ctx) => {
   await ctx.firestore().doc('users/alice/subscriptions/UC1').set({ title: '채널', order: 0 });
 });
 
-test('구독 채널: 본인만 올리고, 설정이 없으면 전체 공개라 다른 사람도 읽는다', async () => {
+test('구독 채널: 본인만 올리고, 설정이 없으면 나만 보기라 다른 사람은 못 읽는다', async () => {
   await assertSucceeds(alice().doc('users/alice/subscriptions/UC1').set({ title: '채널', order: 0 }));
   await assertFails(bob().doc('users/alice/subscriptions/UC2').set({ title: '가짜', order: 0 }));
+  await assertSucceeds(alice().collection('users/alice/subscriptions').orderBy('order').limit(200).get());
+  await assertFails(bob().collection('users/alice/subscriptions').orderBy('order').limit(200).get());
+  await setPrivacy({ updatedAt: 1 });   // 문서는 있는데 값이 없어도 나만 보기
+  await assertFails(bob().doc('users/alice/subscriptions/UC1').get());
+  await setPrivacy({ subscriptionVisibility: 'public' });
   await assertSucceeds(bob().collection('users/alice/subscriptions').orderBy('order').limit(200).get());
 });
 
@@ -168,6 +173,7 @@ test('구독 채널: 나만 보기면 본인만, 팔로워만이면 팔로우한
 
 test('구독 채널: 나를 차단한 사람 것은 못 본다', async () => {
   await setSubscription();
+  await setPrivacy({ subscriptionVisibility: 'public' });
   await env.withSecurityRulesDisabled(async (ctx) => {
     await ctx.firestore().doc('users/alice/blockedUsers/bob').set({ createdAt: 1 });
   });

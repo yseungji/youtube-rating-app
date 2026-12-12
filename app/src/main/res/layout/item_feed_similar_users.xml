@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 피드 중간 "나와 취향이 비슷한 사람" 카드. 게시글 5개 뒤에 한 번, 그 뒤 15개마다 한 번 (FeedAdapter).
+     사람 한 명은 item_similar_user, 가로로 넘긴다. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@color/bg_canvas"
+    android:orientation="vertical"
+    android:paddingTop="@dimen/space_l"
+    android:paddingBottom="@dimen/space_l">
+
+    <TextView
+        android:id="@+id/similar_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/screen_padding"
+        android:layout_marginEnd="@dimen/screen_padding"
+        android:text="@string/feed_similar_title"
+        android:textAppearance="@style/TextAppearance.Viewit.Title" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/screen_padding"
+        android:layout_marginTop="@dimen/space_xs"
+        android:layout_marginEnd="@dimen/screen_padding"
+        android:text="@string/feed_similar_subtitle"
+        android:textAppearance="@style/TextAppearance.Viewit.Meta" />
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/similar_list"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_m"
+        android:clipToPadding="false"
+        android:nestedScrollingEnabled="false"
+        android:orientation="horizontal"
+        android:paddingStart="@dimen/screen_padding"
+        android:paddingEnd="@dimen/space_s" />
+</LinearLayout>

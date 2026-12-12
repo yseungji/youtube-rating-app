@@ -2,16 +2,27 @@ package com.example.viewit.ui.feed;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.text.Layout;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.AbsoluteSizeSpan;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.StyleSpan;
+import android.graphics.Typeface;
+import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
-import androidx.core.widget.TextViewCompat;
+import androidx.core.widget.ImageViewCompat;
+import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.example.viewit.ui.common.AuthorViews;
 import com.example.viewit.ui.common.ProfileLinks;
 import com.example.viewit.R;
 import com.example.viewit.data.FeedPagingSamples;
@@ -19,12 +30,13 @@ import com.example.viewit.data.FollowingFeedSamples;
 import com.example.viewit.data.VideoRepository;
 import com.example.viewit.data.model.FirestorePaths;
 import com.example.viewit.data.model.Rating;
+import com.example.viewit.data.model.SimilarUser;
 import com.example.viewit.data.model.User;
 import com.example.viewit.data.model.Video;
 import com.example.viewit.databinding.ItemFeedPostBinding;
+import com.example.viewit.databinding.ItemFeedSimilarUsersBinding;
 import com.example.viewit.ui.common.DurationFormat;
 import com.example.viewit.ui.common.ModerationMenuHelper;
-import com.example.viewit.ui.common.RatingCriteriaCatalog;
 import com.example.viewit.ui.common.RatingFormat;
 import com.example.viewit.ui.common.ThumbnailLoader;
 import com.example.viewit.ui.common.TimeAgoFormat;
@@ -35,6 +47,7 @@ import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
@@ -62,6 +75,24 @@ class FeedViewHolder extends RecyclerView.ViewHolder {
         this.videoRepository = videoRepository;
         this.itemClickListener = itemClickListener;
         this.watchLaterVideoIds = watchLaterVideoIds;
+        // 피드 작성자 줄은 사진을 32dp로 줄이고 "이름 · 1일" 한 줄만 쓴다 (장주원)
+        int avatarSize = itemBinding.getRoot().getResources().getDimensionPixelSize(R.dimen.feed_avatar);
+        for (View v : new View[]{itemBinding.feedAuthor.authorAvatar, itemBinding.feedAuthor.authorPhoto}) {
+            ViewGroup.LayoutParams lp = v.getLayoutParams();
+            lp.width = avatarSize;
+            lp.height = avatarSize;
+            v.setLayoutParams(lp);
+        }
+        itemBinding.feedAuthor.authorAvatar.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        itemBinding.feedAuthor.authorMeta.setVisibility(View.GONE);
+        itemBinding.feedAuthor.authorName.setTextAppearance(R.style.TextAppearance_Viewit_Body);   // 굵게는 이름 부분만
+        // 접힌 한줄평은 본문이나 "더 보기"를 누르면 펼친다
+        View.OnClickListener expand = v -> {
+            itemBinding.feedReview.setMaxLines(Integer.MAX_VALUE);
+            itemBinding.feedReviewMore.setVisibility(View.GONE);
+        };
+        itemBinding.feedReview.setOnClickListener(expand);
+        itemBinding.feedReviewMore.setOnClickListener(expand);
     }
 
     // 카드 1개 뷰에 데이터를 연결(바인딩)하는 메서드
@@ -72,25 +103,30 @@ class FeedViewHolder extends RecyclerView.ViewHolder {
                 ? context.getString(R.string.feed_unknown_time)
                 : TimeAgoFormat.format(context, rating.getCreatedAt().toDate(), new Date());
 
-        // 1) 기본 평가 데이터 채우기 (별점, 세부 기준, 한줄평, 좋아요 수, 댓글 수)
-        itemBinding.feedQuote.reviewQuoteRating.setText(
-                RatingFormat.stars(rating.getScore()) + " "
-                        + context.getString(R.string.rating_score, RatingFormat.scoreNumber(rating.getScore())));
-        String criteriaLine = RatingCriteriaCatalog.formatCriteriaLine(
-                context, rating.getCategoryId(), rating.getCriteria());
-        if (criteriaLine.isEmpty()) {
-            itemBinding.feedQuote.reviewQuoteCriteria.setVisibility(View.GONE);
-        } else {
-            itemBinding.feedQuote.reviewQuoteCriteria.setText(criteriaLine);
-            itemBinding.feedQuote.reviewQuoteCriteria.setVisibility(View.VISIBLE);
-        }
+        // 1) 기본 평가 데이터 채우기: 별점 알약 "★ 4.5" + 한줄평(두 줄까지), 좋아요·댓글 수는 아이콘 옆
+        //    세부 기준 점수는 피드에서는 빼고 영상 상세에서 보여 준다 (장주원)
+        itemBinding.feedRating.setText(context.getString(
+                R.string.feed_rating_pill, RatingFormat.scoreNumber(rating.getScore())));
         String comment = rating.getComment();
-        itemBinding.feedQuote.reviewQuoteComment.setText(
-                comment == null || comment.trim().isEmpty()
-                        ? context.getString(R.string.feed_no_comment) : comment);
+        boolean hasComment = comment != null && !comment.trim().isEmpty();
+        itemBinding.feedReview.setMaxLines(2);
+        itemBinding.feedReview.setText(hasComment ? comment.trim() : "");
+        itemBinding.feedReview.setVisibility(hasComment ? View.VISIBLE : View.GONE);
+        itemBinding.feedReviewMore.setVisibility(View.GONE);
+        if (hasComment) {
+            // 두 줄에서 잘렸을 때만 "더 보기"
+            itemBinding.feedReview.post(() -> {
+                if (!isCurrentBinding(generation)) {
+                    return;
+                }
+                Layout layout = itemBinding.feedReview.getLayout();
+                boolean cut = layout != null && layout.getLineCount() > 0
+                        && layout.getEllipsisCount(layout.getLineCount() - 1) > 0;
+                itemBinding.feedReviewMore.setVisibility(cut ? View.VISIBLE : View.GONE);
+            });
+        }
         updateLike(rating);
         updateWatchLater(rating);
-        updateCommentCount(rating);
         loadLikeStatus(rating, generation);
         loadWatchLaterStatus(rating, generation);
 
@@ -151,9 +187,9 @@ class FeedViewHolder extends RecyclerView.ViewHolder {
         } else {
             itemBinding.feedAuthor.authorMore.setOnClickListener(null);
         }
-        itemBinding.feedVideoTitle.setOnClickListener(clickListener);
+        itemBinding.feedVideoRow.setOnClickListener(clickListener);
         // 1) 좋아요 버튼 클릭
-        itemBinding.feedActions.reviewActionLike.setOnClickListener(new View.OnClickListener() {
+        itemBinding.feedLike.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 if (pagingSample) return;
@@ -164,7 +200,7 @@ class FeedViewHolder extends RecyclerView.ViewHolder {
             }
         });
         // 2) 댓글 버튼 클릭
-        itemBinding.feedActions.reviewActionComment.setOnClickListener(new View.OnClickListener() {
+        itemBinding.feedComment.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 if (pagingSample) return;
@@ -174,7 +210,7 @@ class FeedViewHolder extends RecyclerView.ViewHolder {
             }
         });
         // 3) 공유 버튼 클릭
-        itemBinding.feedActions.reviewActionShare.setOnClickListener(new View.OnClickListener() {
+        itemBinding.feedShare.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 if(pagingSample) return;
@@ -184,7 +220,7 @@ class FeedViewHolder extends RecyclerView.ViewHolder {
             }
         });
         // 4) 나중에 보기 버튼 클릭
-        itemBinding.feedActions.reviewActionWatchLater.setOnClickListener(new View.OnClickListener() {
+        itemBinding.feedWatchLater.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 if (pagingSample) return;
@@ -207,24 +243,28 @@ class FeedViewHolder extends RecyclerView.ViewHolder {
         Context context = itemBinding.getRoot().getContext();
         boolean liked = rating.isLikedByCurrentUser();
 
-        itemBinding.feedActions.reviewActionLike.setText(context.getString(
-                R.string.review_like_count, Math.max(0, rating.getLikeCount())));
-
         int iconRes = liked ? R.drawable.ic_heart : R.drawable.ic_heart_outline;
-        int colorRes = liked ? R.color.positive : R.color.text_secondary;
+        int colorRes = liked ? R.color.positive : R.color.text_primary;
 
-        itemBinding.feedActions.reviewActionLike.setCompoundDrawablesWithIntrinsicBounds(
-                iconRes, 0, 0, 0);
-        TextViewCompat.setCompoundDrawableTintList(
-                itemBinding.feedActions.reviewActionLike,
+        itemBinding.feedLikeIcon.setImageResource(iconRes);
+        ImageViewCompat.setImageTintList(itemBinding.feedLikeIcon,
                 ColorStateList.valueOf(ContextCompat.getColor(context, colorRes)));
+        updateCounts(rating);
     }
 
-    // 부분 업데이트(Payload): 댓글 수 텍스트만 갱신한다.
-    void updateCommentCount(Rating rating) {
-        Context context = itemBinding.getRoot().getContext();
-        itemBinding.feedActions.reviewActionComment.setText(context.getString(
-                R.string.feed_comment_count, Math.max(0L, rating.getCommentCount())));
+    // 아이콘 옆 숫자: 좋아요 수·댓글 수 (0이면 숫자 없이 아이콘만, 인스타그램처럼) (장주원)
+    void updateCounts(Rating rating) {
+        showCount(itemBinding.feedLikeCount, rating.getLikeCount());
+        showCount(itemBinding.feedCommentCount, rating.getCommentCount());
+    }
+
+    private static void showCount(TextView view, long count) {
+        if (count > 0) {
+            view.setText(String.valueOf(count));
+            view.setVisibility(View.VISIBLE);
+        } else {
+            view.setVisibility(View.GONE);
+        }
     }
 
     private void loadLikeStatus(Rating rating, int generation) {
@@ -258,13 +298,9 @@ class FeedViewHolder extends RecyclerView.ViewHolder {
         boolean saved = videoId != null && watchLaterVideoIds.contains(videoId);
 
         int iconRes = saved ? R.drawable.ic_bookmark : R.drawable.ic_bookmark_outline;
-        int colorRes = saved ? R.color.text_primary : R.color.text_secondary;
-
-        itemBinding.feedActions.reviewActionWatchLater.setCompoundDrawablesWithIntrinsicBounds(
-                iconRes, 0, 0, 0);
-        TextViewCompat.setCompoundDrawableTintList(
-                itemBinding.feedActions.reviewActionWatchLater,
-                ColorStateList.valueOf(ContextCompat.getColor(context, colorRes)));
+        itemBinding.feedWatchLater.setImageResource(iconRes);
+        ImageViewCompat.setImageTintList(itemBinding.feedWatchLater,
+                ColorStateList.valueOf(ContextCompat.getColor(context, R.color.text_primary)));
     }
 
     private void loadWatchLaterStatus(Rating rating, int generation) {
@@ -310,15 +346,16 @@ class FeedViewHolder extends RecyclerView.ViewHolder {
             name = name.trim();
         }
         boundAuthorName = name;
-        itemBinding.feedAuthor.authorName.setText(name);
+        // "도도 · 1일": 이름은 굵게, 시각은 회색 (아이디 줄은 피드에서 뺌) (장주원)
+        SpannableString line = new SpannableString(context.getString(R.string.feed_author_time, name, timeText));
+        line.setSpan(new StyleSpan(Typeface.BOLD), 0, name.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        line.setSpan(new ForegroundColorSpan(ContextCompat.getColor(context, R.color.text_secondary)),
+                name.length(), line.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        line.setSpan(new AbsoluteSizeSpan(13, true), name.length(), line.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        itemBinding.feedAuthor.authorName.setText(line);
         itemBinding.feedAuthor.authorAvatar.setText(
                 name.substring(0, name.offsetByCodePoints(0, 1)));
-        String username = user == null ? null : user.getUsername();
-        itemBinding.feedAuthor.authorMeta.setText(
-                username == null || username.trim().isEmpty()
-                        ? timeText : context.getString(R.string.author_meta, username, timeText));
-        itemBinding.feedQuote.reviewQuoteTitle.setText(
-                context.getString(R.string.review_quote_title, name));
+        AuthorViews.showPhoto(itemBinding.feedAuthor, user == null ? null : user.getPhotoUrl());   // 프로필 사진 (장주원)
     }
 
     private void loadAuthor(String userId, String timeText, int generation) {
@@ -384,17 +421,45 @@ class FeedViewHolder extends RecyclerView.ViewHolder {
     }
 }
 
+// 3. 피드 중간 "나와 취향이 비슷한 사람" 카드 한 장. 사람 목록은 가로 RecyclerView(SimilarUserAdapter)
+class SimilarUsersViewHolder extends RecyclerView.ViewHolder {
+    private final SimilarUserAdapter adapter;
+
+    SimilarUsersViewHolder(@NonNull ItemFeedSimilarUsersBinding binding, @NonNull SimilarUserAdapter.Listener listener) {
+        super(binding.getRoot());
+        adapter = new SimilarUserAdapter(listener);
+        binding.similarList.setLayoutManager(
+                new LinearLayoutManager(binding.getRoot().getContext(), LinearLayoutManager.HORIZONTAL, false));
+        binding.similarList.setAdapter(adapter);
+    }
+
+    void bind(@NonNull List<SimilarUser> users) {
+        adapter.setUsers(users);
+    }
+}
+
 // 2. 수업 실습 형태: ViewHolder 다음에 Adapter 클래스를 배치한다.
-public class FeedAdapter extends RecyclerView.Adapter<FeedViewHolder> {
+// 2026-12-07(김도엽): 게시글 사이에 "나와 취향이 비슷한 사람" 카드를 끼운다.
+// 카드는 게시글 5개 뒤에 첫 장, 그 뒤 15개마다 한 장. 추천 인원을 5명씩 나눠 카드마다 다른 사람을 보여 준다.
+// 목록(ratings)에는 게시글만 있고, 카드 위치는 여기서 계산한다. 그래서 밖에서 쓰는 번호는 모두 게시글 번호다.
+public class FeedAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
     public static final String PAYLOAD_LIKE_CHANGED = "LIKE_CHANGED";
     public static final String PAYLOAD_WATCH_LATER_CHANGED = "WATCH_LATER_CHANGED";
-    public static final String PAYLOAD_COMMENT_CHANGED = "COMMENT_CHANGED";
+    public static final String PAYLOAD_COUNTS_CHANGED = "COUNTS_CHANGED";   // 아이콘 옆 좋아요·댓글 수만 다시 그림 (장주원)
+
+    private static final int TYPE_POST = 0;
+    private static final int TYPE_SIMILAR = 1;
+    static final int FIRST_SLOT_AFTER = 5;    // 첫 카드 앞 게시글 수
+    static final int SLOT_EVERY = 15;         // 카드 사이 게시글 수
+    static final int USERS_PER_SLOT = 5;      // 카드 한 장의 인원
 
     private final List<Rating> ratings;
     private final VideoRepository videoRepository;
     private final OnItemClickListener itemClickListener;
     private final Set<String> watchLaterVideoIds = new HashSet<>();
+    private final List<SimilarUser> similarUsers = new ArrayList<>();
+    private SimilarUserAdapter.Listener similarListener;
 
     //생성자
     public FeedAdapter(List<Rating> ratings, VideoRepository videoRepository, OnItemClickListener itemClickListener) {
@@ -403,33 +468,152 @@ public class FeedAdapter extends RecyclerView.Adapter<FeedViewHolder> {
         this.itemClickListener = itemClickListener;
     }
 
+    // ---------- 취향 비슷한 사람 카드 ----------
+
+    public interface OnSimilarUserListener {
+        void onSimilarUserClick(@NonNull SimilarUser user);
+
+        void onSimilarFollowClick(@NonNull SimilarUser user);
+    }
+
+    public void setOnSimilarUserListener(@NonNull OnSimilarUserListener listener) {
+        similarListener = new SimilarUserAdapter.Listener() {
+            @Override
+            public void onUserClick(@NonNull SimilarUser user) {
+                listener.onSimilarUserClick(user);
+            }
+
+            @Override
+            public void onFollowClick(@NonNull SimilarUser user) {
+                listener.onSimilarFollowClick(user);
+            }
+        };
+    }
+
+    // 추천 목록을 바꾼다 (비우면 카드가 사라진다)
+    public void setSimilarUsers(@NonNull List<SimilarUser> users) {
+        similarUsers.clear();
+        similarUsers.addAll(users);
+        notifyDataSetChanged();
+    }
+
+    // 카드 안 팔로우 버튼 모양만 다시 그린다
+    public void notifySimilarUsersChanged() {
+        int slots = activeSlots();
+        for (int k = 0; k < slots; k++) {
+            notifyItemChanged(slotPosition(k));
+        }
+    }
+
+    // 추천 인원으로 만들 수 있는 카드 수
+    private int slotCapacity() {
+        return (similarUsers.size() + USERS_PER_SLOT - 1) / USERS_PER_SLOT;
+    }
+
+    // 지금 보이는 카드 수: 카드 앞에 게시글이 다 채워졌을 때만 보인다
+    private int activeSlots() {
+        int capacity = slotCapacity();
+        int slots = 0;
+        while (slots < capacity && ratings.size() >= FIRST_SLOT_AFTER + SLOT_EVERY * slots) {
+            slots++;
+        }
+        return slots;
+    }
+
+    // k번째 카드의 목록 위치
+    private static int slotPosition(int k) {
+        return FIRST_SLOT_AFTER + SLOT_EVERY * k + k;
+    }
+
+    // 목록 위치가 카드면 몇 번째 카드인지, 아니면 -1
+    private int slotAt(int position) {
+        int slots = activeSlots();
+        for (int k = 0; k < slots; k++) {
+            if (slotPosition(k) == position) return k;
+        }
+        return -1;
+    }
+
+    // 목록 위치 → 게시글 번호
+    private int ratingIndexAt(int position) {
+        int slots = activeSlots();
+        int before = 0;
+        for (int k = 0; k < slots; k++) {
+            if (slotPosition(k) < position) before++;
+        }
+        return position - before;
+    }
+
+    // 게시글 번호 → 목록 위치
+    private int positionOfRating(int index) {
+        int slots = activeSlots();
+        int before = 0;
+        for (int k = 0; k < slots; k++) {
+            if (FIRST_SLOT_AFTER + SLOT_EVERY * k <= index) before++;
+        }
+        return index + before;
+    }
+
+    private List<SimilarUser> usersOfSlot(int k) {
+        int from = k * USERS_PER_SLOT;
+        int to = Math.min(from + USERS_PER_SLOT, similarUsers.size());
+        return from < to ? new ArrayList<>(similarUsers.subList(from, to)) : new ArrayList<>();
+    }
+
+    // ---------- RecyclerView ----------
+
+    @Override
+    public int getItemViewType(int position) {
+        return slotAt(position) >= 0 ? TYPE_SIMILAR : TYPE_POST;
+    }
+
     @NonNull
     @Override
-    public FeedViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+    public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        if (viewType == TYPE_SIMILAR) {
+            ItemFeedSimilarUsersBinding binding = ItemFeedSimilarUsersBinding.inflate(
+                    LayoutInflater.from(parent.getContext()), parent, false);
+            SimilarUserAdapter.Listener listener = similarListener != null ? similarListener
+                    : new SimilarUserAdapter.Listener() {
+                        @Override
+                        public void onUserClick(@NonNull SimilarUser user) {
+                        }
+
+                        @Override
+                        public void onFollowClick(@NonNull SimilarUser user) {
+                        }
+                    };
+            return new SimilarUsersViewHolder(binding, listener);
+        }
         ItemFeedPostBinding itemBinding = ItemFeedPostBinding.inflate(
                 LayoutInflater.from(parent.getContext()), parent, false);
         return new FeedViewHolder(itemBinding, videoRepository, itemClickListener, watchLaterVideoIds);
     }
 
     @Override
-    public void onBindViewHolder(@NonNull FeedViewHolder holder, int position) {
+    public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
+        if (holder instanceof SimilarUsersViewHolder) {
+            ((SimilarUsersViewHolder) holder).bind(usersOfSlot(slotAt(position)));
+            return;
+        }
         // 수업 실습처럼 holder.bind()를 호출하여 행 데이터를 채운다.
-        holder.bind(ratings.get(position));
+        ((FeedViewHolder) holder).bind(ratings.get(ratingIndexAt(position)));
     }
 
     @Override
-    public void onBindViewHolder(@NonNull FeedViewHolder holder, int position, @NonNull List<Object> payloads) {
-        if (!payloads.isEmpty()) {
+    public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position, @NonNull List<Object> payloads) {
+        if (!payloads.isEmpty() && holder instanceof FeedViewHolder) {
             // 페이로드(부분 갱신)인 경우 프로필/썸네일 재로딩 없이 해당 반응 버튼만 갱신
-            Rating rating = ratings.get(position);
+            FeedViewHolder post = (FeedViewHolder) holder;
+            Rating rating = ratings.get(ratingIndexAt(position));
             if (payloads.contains(PAYLOAD_WATCH_LATER_CHANGED)) {
-                holder.updateWatchLater(rating);
+                post.updateWatchLater(rating);
             }
             if (payloads.contains(PAYLOAD_LIKE_CHANGED)) {
-                holder.updateLike(rating);
+                post.updateLike(rating);
             }
-            if (payloads.contains(PAYLOAD_COMMENT_CHANGED)) {
-                holder.updateCommentCount(rating);
+            if (payloads.contains(PAYLOAD_COUNTS_CHANGED)) {
+                post.updateCounts(rating);
             }
         } else {
             super.onBindViewHolder(holder, position, payloads);
@@ -445,7 +629,7 @@ public class FeedAdapter extends RecyclerView.Adapter<FeedViewHolder> {
             Rating rating = ratings.get(i);
             if (rating != null && ratingId.equals(rating.getId())) {
                 rating.setCommentCount(Math.max(0L, rating.getCommentCount() + delta));
-                notifyItemChanged(i, PAYLOAD_COMMENT_CHANGED);
+                notifyRatingChanged(i, PAYLOAD_COUNTS_CHANGED);
                 return;
             }
         }
@@ -453,7 +637,13 @@ public class FeedAdapter extends RecyclerView.Adapter<FeedViewHolder> {
 
     @Override
     public int getItemCount() {
-        return ratings.size();
+        return ratings.size() + activeSlots();
+    }
+
+    // 게시글 번호(index)의 카드 하나만 부분 갱신한다 (좋아요 등)
+    public void notifyRatingChanged(int index, @NonNull Object payload) {
+        if (index < 0 || index >= ratings.size()) return;
+        notifyItemChanged(positionOfRating(index), payload);
     }
 
     public interface OnItemClickListener {
@@ -466,7 +656,8 @@ public class FeedAdapter extends RecyclerView.Adapter<FeedViewHolder> {
         void onMoreClick(View anchor, Rating rating, String authorName); // ⋮ 메뉴 (숨기기·신고·차단)
     }
 
-    // 숨김 처리된 리뷰 한 개를 목록에서 즉시 제거하고 이전 위치 인덱스를 돌려준다(실행 취소용).
+    // 숨김 처리된 리뷰 한 개를 목록에서 즉시 제거하고 이전 게시글 번호를 돌려준다(실행 취소용).
+    // 게시글이 빠지면 카드 위치도 바뀔 수 있어서 목록 전체를 다시 그린다.
     public int removeRatingById(@Nullable String ratingId) {
         if (ratingId == null || ratingId.isEmpty()) {
             return -1;
@@ -474,18 +665,18 @@ public class FeedAdapter extends RecyclerView.Adapter<FeedViewHolder> {
         for (int i = 0; i < ratings.size(); i++) {
             if (ratingId.equals(ratings.get(i).getId())) {
                 ratings.remove(i);
-                notifyItemRemoved(i);
+                notifyDataSetChanged();
                 return i;
             }
         }
         return -1;
     }
 
-    // 실행 취소 시 숨겼던 리뷰를 원래 위치에 되돌린다.
+    // 실행 취소 시 숨겼던 리뷰를 원래 게시글 번호에 되돌린다.
     public void restoreRating(int index, @NonNull Rating rating) {
         int clamped = Math.max(0, Math.min(index, ratings.size()));
         ratings.add(clamped, rating);
-        notifyItemInserted(clamped);
+        notifyDataSetChanged();
     }
 
     // 차단한 사용자의 리뷰를 현재 목록에서 모두 제거한다.
@@ -497,9 +688,18 @@ public class FeedAdapter extends RecyclerView.Adapter<FeedViewHolder> {
         for (int i = ratings.size() - 1; i >= 0; i--) {
             if (userId.equals(ratings.get(i).getUserId())) {
                 ratings.remove(i);
-                notifyItemRemoved(i);
                 removed = true;
             }
+        }
+        // 차단한 사람이 추천 카드에 있으면 같이 뺀다
+        for (int i = similarUsers.size() - 1; i >= 0; i--) {
+            if (userId.equals(similarUsers.get(i).getUid())) {
+                similarUsers.remove(i);
+                removed = true;
+            }
+        }
+        if (removed) {
+            notifyDataSetChanged();
         }
         return removed;
     }
@@ -517,13 +717,13 @@ public class FeedAdapter extends RecyclerView.Adapter<FeedViewHolder> {
         for (int i = 0; i < ratings.size(); i++) {
             Rating rating = ratings.get(i);
             if (videoId.equals(rating.getVideoId())) {
-                notifyItemChanged(i, PAYLOAD_WATCH_LATER_CHANGED);
+                notifyItemChanged(positionOfRating(i), PAYLOAD_WATCH_LATER_CHANGED);
             }
         }
     }
 
     public void clear() {
-        int size = ratings.size();
+        int size = getItemCount();
         ratings.clear();
         watchLaterVideoIds.clear();
         if (size > 0) {
@@ -531,17 +731,21 @@ public class FeedAdapter extends RecyclerView.Adapter<FeedViewHolder> {
         }
     }
 
+    // 다음 페이지 추가. 새로 생기는 카드도 항상 기존 줄 뒤에 붙으므로 늘어난 만큼만 알린다
     public void addPage(List<Rating> page) {
-        int start = ratings.size();
+        int before = getItemCount();
         ratings.addAll(page);
-        if (!page.isEmpty()) {
-            notifyItemRangeInserted(start, page.size());
+        int after = getItemCount();
+        if (after > before) {
+            notifyItemRangeInserted(before, after - before);
         }
     }
 
     @Override
-    public void onViewRecycled(@NonNull FeedViewHolder holder) {
-        holder.bindingGeneration++;
+    public void onViewRecycled(@NonNull RecyclerView.ViewHolder holder) {
+        if (holder instanceof FeedViewHolder) {
+            ((FeedViewHolder) holder).bindingGeneration++;
+        }
         super.onViewRecycled(holder);
     }
 }

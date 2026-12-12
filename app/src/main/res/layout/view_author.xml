@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 작성자 (Figma UI4/Author). 이니셜 아바타 + 이름 + "@아이디 · 5분 전".
+<!-- 작성자 (Figma UI4/Author). 프로필 사진(없으면 이니셜) + 이름 + "@아이디 · 5분 전".
      R.id.author_meta에는 getString(R.string.author_meta, 아이디, TimeAgoFormat.format(...))을 넣는다.
      누르면 그 사람 프로필로: 어댑터에서 ProfileLinks.bind(이 include의 authorLink, uid).
      누르는 영역은 아바타·이름·아이디가 있는 author_link까지만 (오른쪽 빈 곳은 눌러도 이동 안 함) -->
@@ -19,10 +19,23 @@
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
-        <TextView
-            android:id="@+id/author_avatar"
-            style="@style/Widget.Viewit.Avatar"
-            tools:text="승" />
+        <!-- 프로필 사진이 있으면 author_photo, 없으면 이니셜 author_avatar (장주원, AuthorViews.showPhoto) -->
+        <FrameLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content">
+
+            <TextView
+                android:id="@+id/author_avatar"
+                style="@style/Widget.Viewit.Avatar"
+                tools:text="승" />
+
+            <ImageView
+                android:id="@+id/author_photo"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:importantForAccessibility="no"
+                android:visibility="gone" />
+        </FrameLayout>
 
         <LinearLayout
             android:layout_width="wrap_content"

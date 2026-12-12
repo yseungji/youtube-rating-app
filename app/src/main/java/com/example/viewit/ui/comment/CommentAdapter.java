@@ -13,6 +13,7 @@ import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.example.viewit.ui.common.AuthorViews;
 import com.example.viewit.ui.common.ModerationMenuHelper;
 import com.example.viewit.ui.common.ProfileLinks;
 import com.example.viewit.R;
@@ -110,6 +111,15 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.CommentV
             String username = comment.getAuthorUsername();
             binding.commentAuthor.authorMeta.setText(username == null || username.isEmpty()
                     ? timeText : "@" + username + " · " + timeText);
+            // 댓글에 저장된 이름 대신 지금 프로필(이름·아이디·사진)로 바꿔 보여 준다 (장주원)
+            AuthorViews.refresh(binding.commentAuthor, comment.getUserId(), timeText, user -> {
+                if (user.getDisplayName() != null && !user.getDisplayName().trim().isEmpty()) {
+                    comment.setAuthorName(user.getDisplayName().trim());   // 답글 대상 이름도 새 이름으로
+                }
+                if (user.getUsername() != null && !user.getUsername().isEmpty()) {
+                    comment.setAuthorUsername(user.getUsername());
+                }
+            });
 
             // 본문 및 언급(@아이디) 강조
             String content = comment.getContent() != null ? comment.getContent() : "";

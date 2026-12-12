@@ -34,6 +34,7 @@ import com.example.viewit.ui.share.ShareRatingBottomSheetFragment;
 import com.example.viewit.ui.videodetail.VideoDetailActivity;
 import com.example.viewit.ui.watchlater.WatchLaterBottomSheetFragment;
 import com.example.viewit.data.FeedRepository;
+import com.example.viewit.data.FollowRepository;
 import com.example.viewit.data.FeedPagingSamples;
 import com.example.viewit.data.FollowingFeedSamples;
 import com.example.viewit.data.ModerationRepository;
@@ -41,10 +42,13 @@ import com.example.viewit.data.VideoRepository;
 import com.example.viewit.data.model.FirestorePaths;
 import com.example.viewit.data.model.RatedVideoItem;
 import com.example.viewit.data.model.Rating;
+import com.example.viewit.data.model.SimilarUser;
 import com.example.viewit.data.model.User;
 import com.example.viewit.data.model.Video;
 import com.example.viewit.databinding.FragmentFeedBinding;
 import com.example.viewit.databinding.ItemFeedPostBinding;
+import com.example.viewit.ui.common.AuthorViews;
+import com.example.viewit.ui.common.ProfileLinks;
 import com.example.viewit.ui.common.DurationFormat;
 import com.example.viewit.ui.common.RatingFormat;
 import com.example.viewit.ui.common.ThumbnailLoader;
@@ -104,11 +108,14 @@ public class FeedFragment extends Fragment {
     private boolean loadFailed;
     private int feedRequestNumber;
     private final FeedRepository feedRepository = new FeedRepository();
+    private final FollowRepository followRepository = new FollowRepository();
+    private int similarRequestNumber;
     private final VideoRepository videoRepository = new VideoRepository();
     private final ModerationRepository moderationRepository = new ModerationRepository();
     private final NotificationInboxRepository notificationInbox = new NotificationInboxRepository();
     private Set<String> appliedBlockedUserIds;
     private Set<String> appliedHiddenRatingIds;
+    private int seenProfileVersion = AuthorViews.profileVersion();
 
     // 피드 탭으로 돌아올 때마다 알림 종의 빨간 점과 차단·숨김 변경 여부를 다시 확인한다.
     @Override
@@ -116,6 +123,11 @@ public class FeedFragment extends Fragment {
         super.onResume();
         refreshNotificationDot();
         syncModerationFiltersOnResume();
+        // 프로필을 바꾸고 돌아왔으면 이미 그려 둔 카드의 작성자 칸을 다시 그린다 (장주원)
+        if (adapter != null && seenProfileVersion != AuthorViews.profileVersion()) {
+            seenProfileVersion = AuthorViews.profileVersion();
+            adapter.notifyDataSetChanged();
+        }
     }
     private final FirebaseFirestore db = FirebaseFirestore.getInstance();
 
@@ -172,7 +184,7 @@ public class FeedFragment extends Fragment {
                     // 전체 목록을 새로고침하지 않고, 좋아요를 누른 카드 1개에 페이로드("LIKE_CHANGED")만 전달하여 부분 업데이트!
                     int index = feedRatings.indexOf(rating);
                     if (index != -1 && adapter != null) {
-                        adapter.notifyItemChanged(index, "LIKE_CHANGED");
+                        adapter.notifyRatingChanged(index, FeedAdapter.PAYLOAD_LIKE_CHANGED);
                     } else if (adapter != null) {
                         adapter.notifyDataSetChanged();
                     }
@@ -266,6 +278,7 @@ public class FeedFragment extends Fragment {
             ((SimpleItemAnimator) animator).setSupportsChangeAnimations(false);
         }
         adapter = new FeedAdapter(feedRatings, videoRepository, itemClickListener);
+        adapter.setOnSimilarUserListener(similarUserListener);
         binding.feedList.setAdapter(adapter);
 
         // 공유 바텀시트(ShareRatingBottomSheetFragment)에서 setFragmentResult()로 전달한 결과를 수신한다.
@@ -323,7 +336,7 @@ public class FeedFragment extends Fragment {
                     }
                 });
 
-        // 댓글 바텀시트(CommentBottomSheetFragment)에서 댓글 등록(+1)·삭제(-1) 결과를 수신해 카드 댓글 수를 갱신한다.
+        // 댓글 창에서 댓글·답글을 등록(+1)하거나 삭제(-1)하면 그 카드의 댓글 수를 새로고침 없이 바로 반영한다.
         getChildFragmentManager().setFragmentResultListener(
                 CommentBottomSheetFragment.REQUEST_KEY,
                 getViewLifecycleOwner(),
@@ -402,6 +415,7 @@ public class FeedFragment extends Fragment {
         if (adapter != null) {
             adapter.clear();
         }
+        binding.feedNotice.setVisibility(View.GONE);   // 팔로우가 없을 때만 onFallback에서 다시 켠다
 
         if (latest && FirebaseAuth.getInstance().getCurrentUser() == null) {
             hasMore = false;
@@ -417,7 +431,71 @@ public class FeedFragment extends Fragment {
             appliedHiddenRatingIds = new HashSet<>(snapshot.hiddenRatingIds);
         });
         feedRepository.refresh(latest, pageCallback());
+        loadSimilarUsers();
     }
+
+    // ---------- 피드 중간 "나와 취향이 비슷한 사람" (김도엽) ----------
+
+    // 새로고침·정렬 변경 때마다 다시 계산한다. 못 불러오거나 아무도 없으면 카드를 띄우지 않는다
+    private void loadSimilarUsers() {
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        if (user == null || adapter == null) {
+            return;
+        }
+        int request = ++similarRequestNumber;
+        followRepository.loadSimilarUsers(user.getUid(), new FollowRepository.Callback<List<SimilarUser>>() {
+            @Override
+            public void onSuccess(List<SimilarUser> users) {
+                if (binding == null || adapter == null || request != similarRequestNumber) return;
+                logDebug("취향 비슷한 사람: " + users.size() + "명");
+                adapter.setSimilarUsers(users);
+            }
+
+            @Override
+            public void onError(@NonNull Exception error) {
+                if (binding == null || adapter == null || request != similarRequestNumber) return;
+                Log.w(TAG, "similar users load failed", error);
+                adapter.setSimilarUsers(new ArrayList<>());
+            }
+        });
+    }
+
+    private final FeedAdapter.OnSimilarUserListener similarUserListener = new FeedAdapter.OnSimilarUserListener() {
+        @Override
+        public void onSimilarUserClick(@NonNull SimilarUser user) {
+            ProfileLinks.open(requireContext(), user.getUid());
+        }
+
+        // 팔로우하면 카드에 그대로 두고 버튼만 "팔로잉"으로 바꾼다. 한 번 더 누르면 취소
+        @Override
+        public void onSimilarFollowClick(@NonNull SimilarUser user) {
+            FirebaseUser me = FirebaseAuth.getInstance().getCurrentUser();
+            if (me == null || adapter == null) {
+                return;
+            }
+            boolean follow = !user.isFollowedByMe();
+            user.setFollowedByMe(follow);
+            adapter.notifySimilarUsersChanged();
+            FollowRepository.Callback<Void> done = new FollowRepository.Callback<Void>() {
+                @Override
+                public void onSuccess(Void result) {
+                }
+
+                @Override
+                public void onError(@NonNull Exception error) {
+                    Log.w(TAG, "similar follow failed", error);
+                    user.setFollowedByMe(!follow);   // 되돌린다
+                    if (adapter != null) adapter.notifySimilarUsersChanged();
+                    makeToast(R.string.feed_similar_follow_failed);
+                }
+            };
+            if (follow) {
+                followRepository.follow(me.getUid(), user.getUid(), done);
+            } else {
+                followRepository.unfollow(me.getUid(), user.getUid(), done);
+            }
+        }
+    };
 
     // 다른 화면(프로필·차단 목록 등)에서 차단/해제·숨김 변경 후 피드로 돌아왔을 때 목록을 맞춘다.
     private void syncModerationFiltersOnResume() {
@@ -545,6 +623,17 @@ public class FeedFragment extends Fragment {
                         }
                     }
                 });
+            }
+
+            // 팔로우가 없어 관심 주제(또는 전체) 인기 평가를 대신 보여 줄 때 맨 위 안내 한 줄 (김도엽)
+            @Override
+            public void onFallback(boolean byInterests) {
+                if (!isCurrent()) {
+                    return;
+                }
+                binding.feedNotice.setText(byInterests
+                        ? R.string.feed_fallback_interests : R.string.feed_fallback_popular);
+                binding.feedNotice.setVisibility(View.VISIBLE);
             }
 
             @Override

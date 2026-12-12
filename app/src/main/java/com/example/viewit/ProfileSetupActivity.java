@@ -25,6 +25,7 @@ import com.bumptech.glide.request.target.CustomTarget;
 import com.bumptech.glide.request.transition.Transition;
 import com.example.viewit.data.model.FirestorePaths;
 import com.example.viewit.data.model.User;
+import com.example.viewit.data.ProfileRepository;
 import com.example.viewit.databinding.ActivityProfileSetupBinding;
 import com.example.viewit.ui.onboarding.TopicActivity;
 import com.google.firebase.auth.FirebaseAuth;
@@ -33,7 +34,6 @@ import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
-import com.google.firebase.firestore.FirebaseFirestoreException;
 import com.google.firebase.storage.FirebaseStorage;
 import com.google.firebase.storage.StorageMetadata;
 import com.google.firebase.storage.StorageReference;
@@ -216,8 +216,8 @@ public class ProfileSetupActivity extends AppCompatActivity {
                 DocumentSnapshot existing = transaction.get(usernameRef);
                 // 다른 사람이 쓰는 아이디면 막는다. 내 uid면 재시도로 보고 통과시킨다.
                 if (existing.exists() && !uid.equals(existing.getString("uid"))) {
-                    throw new FirebaseFirestoreException("username already taken",
-                        FirebaseFirestoreException.Code.ALREADY_EXISTS);
+                    // Firestore 오류(ALREADY_EXISTS)로 던지면 트랜잭션을 여러 번 다시 돌려 10초쯤 늦어진다
+                    throw new ProfileRepository.UsernameTakenException();
                 }
                 transaction.set(usernameRef, usernameDoc);
                 transaction.set(userRef, user);
@@ -227,9 +227,7 @@ public class ProfileSetupActivity extends AppCompatActivity {
             .addOnSuccessListener(unused -> openAndClear(TopicActivity.class))
             .addOnFailureListener(e -> {
                 binding.profileNextButton.setEnabled(true);
-                if (e instanceof FirebaseFirestoreException
-                    && ((FirebaseFirestoreException) e).getCode()
-                    == FirebaseFirestoreException.Code.ALREADY_EXISTS) {
+                if (ProfileRepository.isUsernameTaken(e)) {
                     binding.usernameLayout.setError(getString(R.string.profile_setup_error_username_taken));
                 } else {
                     Log.w(TAG, "profile save failed", e);

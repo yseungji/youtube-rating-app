@@ -113,6 +113,13 @@ public class ProfileRepository {
     public void saveProfile(@NonNull String uid, @Nullable String oldUsername,
                             @NonNull String name, @NonNull String username, @NonNull String intro,
                             @Nullable String photoUrl, @NonNull Callback<Void> callback) {
+        saveProfile(uid, oldUsername, name, username, intro, photoUrl, false, callback);
+    }
+
+    // removePhoto가 true면 사진 주소를 지워 기본 사진으로 되돌리고, 올려 둔 사진 파일도 지운다 (6.3 프로필 편집)
+    public void saveProfile(@NonNull String uid, @Nullable String oldUsername,
+                            @NonNull String name, @NonNull String username, @NonNull String intro,
+                            @Nullable String photoUrl, boolean removePhoto, @NonNull Callback<Void> callback) {
         DocumentReference userRef = db.collection(FirestorePaths.USERS).document(uid);
         boolean usernameChanged = !username.equals(oldUsername);
         DocumentReference newNameRef = db.collection(FirestorePaths.USERNAMES).document(username);
@@ -123,6 +130,8 @@ public class ProfileRepository {
         userUpdate.put("introduction", intro);
         if (photoUrl != null) {
             userUpdate.put("photoUrl", photoUrl);
+        } else if (removePhoto) {
+            userUpdate.put("photoUrl", FieldValue.delete());   // 없으면 화면은 기본 사진(avatar_default)
         }
         userUpdate.put("updatedAt", FieldValue.serverTimestamp());
 
@@ -145,7 +154,19 @@ public class ProfileRepository {
                 transaction.update(userRef, userUpdate);
                 return null;
             })
-            .addOnSuccessListener(unused -> callback.onSuccess(null))
+            .addOnSuccessListener(unused -> {
+                if (removePhoto) {
+                    deletePhotoFile(uid);
+                }
+                callback.onSuccess(null);
+            })
             .addOnFailureListener(callback::onError);
+    }
+
+    // profileImages/{uid}.jpg 지우기. 없는 파일이면 실패하지만 상관없다 (프로필에는 이미 주소가 없음)
+    private void deletePhotoFile(@NonNull String uid) {
+        FirebaseStorage.getInstance().getReference()
+            .child(PROFILE_IMAGES_DIR).child(uid + ".jpg")
+            .delete();
     }
 }

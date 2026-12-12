@@ -90,8 +90,7 @@ class FeedViewHolder extends RecyclerView.ViewHolder {
                         ? context.getString(R.string.feed_no_comment) : comment);
         updateLike(rating);
         updateWatchLater(rating);
-        itemBinding.feedActions.reviewActionComment.setText(context.getString(
-                R.string.feed_comment_count, rating.getCommentCount()));
+        updateCommentCount(rating);
         loadLikeStatus(rating, generation);
         loadWatchLaterStatus(rating, generation);
 
@@ -219,6 +218,13 @@ class FeedViewHolder extends RecyclerView.ViewHolder {
         TextViewCompat.setCompoundDrawableTintList(
                 itemBinding.feedActions.reviewActionLike,
                 ColorStateList.valueOf(ContextCompat.getColor(context, colorRes)));
+    }
+
+    // 부분 업데이트(Payload): 댓글 수 텍스트만 갱신한다.
+    void updateCommentCount(Rating rating) {
+        Context context = itemBinding.getRoot().getContext();
+        itemBinding.feedActions.reviewActionComment.setText(context.getString(
+                R.string.feed_comment_count, Math.max(0L, rating.getCommentCount())));
     }
 
     private void loadLikeStatus(Rating rating, int generation) {
@@ -383,6 +389,7 @@ public class FeedAdapter extends RecyclerView.Adapter<FeedViewHolder> {
 
     public static final String PAYLOAD_LIKE_CHANGED = "LIKE_CHANGED";
     public static final String PAYLOAD_WATCH_LATER_CHANGED = "WATCH_LATER_CHANGED";
+    public static final String PAYLOAD_COMMENT_CHANGED = "COMMENT_CHANGED";
 
     private final List<Rating> ratings;
     private final VideoRepository videoRepository;
@@ -421,8 +428,26 @@ public class FeedAdapter extends RecyclerView.Adapter<FeedViewHolder> {
             if (payloads.contains(PAYLOAD_LIKE_CHANGED)) {
                 holder.updateLike(rating);
             }
+            if (payloads.contains(PAYLOAD_COMMENT_CHANGED)) {
+                holder.updateCommentCount(rating);
+            }
         } else {
             super.onBindViewHolder(holder, position, payloads);
+        }
+    }
+
+    // 댓글 바텀시트에서 댓글이 등록(+1)되거나 삭제(-1)됐을 때 해당 카드의 댓글 수만 갱신한다.
+    public void adjustCommentCount(@Nullable String ratingId, int delta) {
+        if (ratingId == null || ratingId.isEmpty() || delta == 0) {
+            return;
+        }
+        for (int i = 0; i < ratings.size(); i++) {
+            Rating rating = ratings.get(i);
+            if (rating != null && ratingId.equals(rating.getId())) {
+                rating.setCommentCount(Math.max(0L, rating.getCommentCount() + delta));
+                notifyItemChanged(i, PAYLOAD_COMMENT_CHANGED);
+                return;
+            }
         }
     }
 

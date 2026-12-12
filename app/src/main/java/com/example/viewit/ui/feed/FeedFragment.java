@@ -323,6 +323,22 @@ public class FeedFragment extends Fragment {
                     }
                 });
 
+        // 댓글 바텀시트(CommentBottomSheetFragment)에서 댓글 등록(+1)·삭제(-1) 결과를 수신해 카드 댓글 수를 갱신한다.
+        getChildFragmentManager().setFragmentResultListener(
+                CommentBottomSheetFragment.REQUEST_KEY,
+                getViewLifecycleOwner(),
+                new FragmentResultListener() {
+                    @Override
+                    public void onFragmentResult(@NonNull String requestKey, @NonNull Bundle result) {
+                        String ratingId = result.getString(CommentBottomSheetFragment.RESULT_RATING_ID, "");
+                        boolean added = result.getBoolean(CommentBottomSheetFragment.RESULT_COMMENT_ADDED, false);
+                        int delta = result.getInt(CommentBottomSheetFragment.RESULT_COMMENT_DELTA, added ? 1 : 0);
+                        if (delta != 0 && !ratingId.isEmpty() && adapter != null) {
+                            adapter.adjustCommentCount(ratingId, delta);
+                        }
+                    }
+                });
+
         // 상단: 내 아이디, 종 → 받은 알림
         showMyUsername();
         binding.feedNotifications.setOnClickListener(v ->

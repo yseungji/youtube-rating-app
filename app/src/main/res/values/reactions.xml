@@ -22,6 +22,13 @@
     <string name="comments_unknown_time">작성 시각 없음</string>
     <string name="comments_reply_target">%1$s님에게 답글 남기는 중</string>
     <string name="comments_reply_hint">%1$s님에게 답글 남기기…</string>
+    <string name="comments_reply_action">답글 달기</string>
+    <string name="comments_delete_action">삭제</string>
+    <string name="comments_delete_dialog_title">댓글 삭제</string>
+    <string name="comments_delete_dialog_message">이 댓글을 삭제할까요?</string>
+    <string name="comments_delete_confirm">삭제</string>
+    <string name="comments_deleted">댓글을 삭제했어요.</string>
+    <string name="comments_delete_error">댓글을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요.</string>
     <string name="comments_input_hint">회원님의 생각을 남겨주세요…</string>
     <string name="comments_original_review_no_comment">한줄평 없이 별점만 남긴 평가예요.</string>
 

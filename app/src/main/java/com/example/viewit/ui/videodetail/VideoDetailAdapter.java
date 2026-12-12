@@ -407,6 +407,14 @@ public class VideoDetailAdapter extends FirestorePagingAdapter<Rating, VideoDeta
 
     // 댓글 바텀시트에서 댓글/답글을 등록했을 때 해당 평가 행의 댓글 수만 +1 갱신한다.
     public void incrementCommentCount(@NonNull String ratingId) {
+        adjustCommentCount(ratingId, 1);
+    }
+
+    // 댓글 바텀시트에서 댓글/답글이 추가(+1)되거나 삭제(-1)됐을 때 해당 평가 행의 댓글 수만 부분 갱신한다.
+    public void adjustCommentCount(@NonNull String ratingId, int delta) {
+        if (delta == 0) {
+            return;
+        }
         int position = findPositionByRatingId(ratingId);
         long baseCount = 0L;
         Long cached = commentCountOverrides.get(ratingId);
@@ -417,7 +425,7 @@ public class VideoDetailAdapter extends FirestorePagingAdapter<Rating, VideoDeta
             Long stored = snapshot != null ? snapshot.getLong("commentCount") : null;
             baseCount = stored != null ? stored : 0L;
         }
-        commentCountOverrides.put(ratingId, Math.max(0L, baseCount) + 1L);
+        commentCountOverrides.put(ratingId, Math.max(0L, baseCount + delta));
         if (position != -1) {
             notifyItemChanged(position, PAYLOAD_COMMENT_CHANGED);
         }

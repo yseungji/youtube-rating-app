@@ -681,7 +681,7 @@ public class VideoDetailActivity extends AppCompatActivity {
             return null;
         });
 
-        // 댓글 바텀시트에서 댓글·답글을 등록하면 해당 리뷰 행의 댓글 수를 즉시 +1 반영한다.
+        // 댓글 바텀시트에서 댓글·답글을 등록하거나 삭제하면 해당 리뷰 행의 댓글 수를 즉시 반영한다.
         getSupportFragmentManager().setFragmentResultListener(
                 CommentBottomSheetFragment.REQUEST_KEY,
                 this,
@@ -690,9 +690,10 @@ public class VideoDetailActivity extends AppCompatActivity {
                     public void onFragmentResult(@NonNull String requestKey, @NonNull Bundle result) {
                         String ratingId = result.getString(CommentBottomSheetFragment.RESULT_RATING_ID, "");
                         boolean added = result.getBoolean(CommentBottomSheetFragment.RESULT_COMMENT_ADDED, false);
-                        Log.d(TAG, "댓글 결과 수신(setFragmentResult): ratingId=" + ratingId + ", added=" + added);
-                        if (added && !ratingId.isEmpty() && videoDetailAdapter != null) {
-                            videoDetailAdapter.incrementCommentCount(ratingId);
+                        int delta = result.getInt(CommentBottomSheetFragment.RESULT_COMMENT_DELTA, added ? 1 : 0);
+                        Log.d(TAG, "댓글 결과 수신(setFragmentResult): ratingId=" + ratingId + ", delta=" + delta);
+                        if (delta != 0 && !ratingId.isEmpty() && videoDetailAdapter != null) {
+                            videoDetailAdapter.adjustCommentCount(ratingId, delta);
                         }
                     }
                 });

@@ -43,6 +43,7 @@ import com.google.android.gms.tasks.Tasks;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
@@ -70,6 +71,7 @@ public class CommentBottomSheetFragment extends BottomSheetDialogFragment {
     public static final String REQUEST_KEY = "comment.result";
     public static final String RESULT_RATING_ID = "ratingId";
     public static final String RESULT_COMMENT_ADDED = "commentAdded";
+    public static final String RESULT_COMMENT_DELTA = "commentDelta";
 
     private static final String ARG_RATING_ID = "ratingId";
     private static final String ARG_AUTHOR_NAME = "authorName";
@@ -93,6 +95,7 @@ public class CommentBottomSheetFragment extends BottomSheetDialogFragment {
     private final FirebaseFirestore db = FirebaseFirestore.getInstance();
     private final ModerationRepository moderationRepository = new ModerationRepository();
     private final Set<String> commentLikeInFlight = new HashSet<>();
+    private final Set<String> commentDeleteInFlight = new HashSet<>();
 
     // 답글 모드 관리 변수
     private String targetParentId = null;        // 최상위 댓글 ID (null이면 일반 댓글)
@@ -441,6 +444,11 @@ public class CommentBottomSheetFragment extends BottomSheetDialogFragment {
                         comment.getId(),
                         comment.getUserId());
                 sheet.show(getChildFragmentManager(), "ModerationOptionsBottomSheet");
+            }
+
+            @Override
+            public void onDeleteClick(Comment comment) {
+                confirmDeleteComment(comment);
             }
         });
         // 원본 리뷰 줄 + 댓글 목록을 한 RecyclerView에 이어 붙인다.
@@ -1018,6 +1026,7 @@ public class CommentBottomSheetFragment extends BottomSheetDialogFragment {
                                         Bundle result = new Bundle();
                                         result.putString(RESULT_RATING_ID, ratingId);
                                         result.putBoolean(RESULT_COMMENT_ADDED, true);
+                                        result.putInt(RESULT_COMMENT_DELTA, 1);
                                         getParentFragmentManager().setFragmentResult(REQUEST_KEY, result);
 
                                         // 답글 모드 초기화 후 목록 새로고침 (새 댓글 줄로 스크롤)
@@ -1045,6 +1054,88 @@ public class CommentBottomSheetFragment extends BottomSheetDialogFragment {
                         binding.commentsSend.setEnabled(true);
                         Log.e(TAG, "댓글 작성자 프로필 조회 실패", e);
                         Toast.makeText(getContext(), R.string.reactions_save_error, Toast.LENGTH_SHORT).show();
+                    }
+                });
+    }
+
+    // 내 댓글 삭제 확인 다이얼로그를 표시한다.
+    private void confirmDeleteComment(@Nullable Comment comment) {
+        if (binding == null || getContext() == null || TextUtils.isEmpty(ratingId)
+                || comment == null || TextUtils.isEmpty(comment.getId())) {
+            return;
+        }
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        if (user == null || !user.getUid().equals(comment.getUserId())) {
+            return;
+        }
+        if (commentDeleteInFlight.contains(comment.getId())) {
+            return;
+        }
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.comments_delete_dialog_title)
+                .setMessage(R.string.comments_delete_dialog_message)
+                .setPositiveButton(R.string.comments_delete_confirm, (dialog, which) -> deleteComment(comment))
+                .setNegativeButton(R.string.dialog_cancel, null)
+                .show();
+    }
+
+    // 내 댓글 삭제: Firestore 문서 삭제와 평가 문서 commentCount -1을 한 배치로 처리한다.
+    private void deleteComment(@NonNull Comment comment) {
+        final String commentId = comment.getId();
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        if (user == null || TextUtils.isEmpty(ratingId) || TextUtils.isEmpty(commentId)
+                || !user.getUid().equals(comment.getUserId())) {
+            return;
+        }
+        if (!commentDeleteInFlight.add(commentId)) {
+            return;
+        }
+
+        DocumentReference ratingRef = db.collection(FirestorePaths.RATINGS).document(ratingId);
+        DocumentReference commentRef = ratingRef.collection(FirestorePaths.COMMENTS).document(commentId);
+        WriteBatch batch = db.batch();
+        batch.delete(commentRef);
+        batch.update(ratingRef, "commentCount", FieldValue.increment(-1));
+        batch.commit()
+                .addOnSuccessListener(new OnSuccessListener<Void>() {
+                    @Override
+                    public void onSuccess(Void unused) {
+                        commentDeleteInFlight.remove(commentId);
+                        Log.d(TAG, "댓글 삭제 성공: ratingId=" + ratingId + ", commentId=" + commentId);
+
+                        if (isAdded()) {
+                            Bundle result = new Bundle();
+                            result.putString(RESULT_RATING_ID, ratingId);
+                            result.putBoolean(RESULT_COMMENT_ADDED, false);
+                            result.putInt(RESULT_COMMENT_DELTA, -1);
+                            getParentFragmentManager().setFragmentResult(REQUEST_KEY, result);
+                        }
+
+                        if (binding == null) {
+                            return;
+                        }
+                        if (commentId.equals(targetParentId)) {
+                            cancelReplyMode();
+                        }
+                        for (int i = rawLoadedComments.size() - 1; i >= 0; i--) {
+                            if (commentId.equals(rawLoadedComments.get(i).getId())) {
+                                rawLoadedComments.remove(i);
+                            }
+                        }
+                        applyFilterAndDisplay(false);
+                        if (getContext() != null) {
+                            Toast.makeText(getContext(), R.string.comments_deleted, Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                })
+                .addOnFailureListener(new OnFailureListener() {
+                    @Override
+                    public void onFailure(@NonNull Exception e) {
+                        commentDeleteInFlight.remove(commentId);
+                        Log.e(TAG, "댓글 삭제 실패: ratingId=" + ratingId + ", commentId=" + commentId, e);
+                        if (getContext() != null) {
+                            Toast.makeText(getContext(), R.string.comments_delete_error, Toast.LENGTH_SHORT).show();
+                        }
                     }
                 });
     }

@@ -620,6 +620,21 @@ public class FeedAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         }
     }
 
+    // 댓글 바텀시트에서 댓글이 등록(+1)되거나 삭제(-1)됐을 때 해당 카드의 댓글 수만 갱신한다.
+    public void adjustCommentCount(@Nullable String ratingId, int delta) {
+        if (ratingId == null || ratingId.isEmpty() || delta == 0) {
+            return;
+        }
+        for (int i = 0; i < ratings.size(); i++) {
+            Rating rating = ratings.get(i);
+            if (rating != null && ratingId.equals(rating.getId())) {
+                rating.setCommentCount(Math.max(0L, rating.getCommentCount() + delta));
+                notifyRatingChanged(i, PAYLOAD_COUNTS_CHANGED);
+                return;
+            }
+        }
+    }
+
     @Override
     public int getItemCount() {
         return ratings.size() + activeSlots();

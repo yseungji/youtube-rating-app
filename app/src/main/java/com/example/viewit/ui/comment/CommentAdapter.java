@@ -20,6 +20,8 @@ import com.example.viewit.R;
 import com.example.viewit.data.model.Comment;
 import com.example.viewit.databinding.ItemCommentBinding;
 import com.example.viewit.ui.common.TimeAgoFormat;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
 
 import java.util.Date;
 import java.util.List;
@@ -30,6 +32,7 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.CommentV
         void onReplyClick(Comment comment);
         void onLikeClick(Comment comment);
         void onMoreClick(View anchor, Comment comment);
+        void onDeleteClick(Comment comment);
     }
 
     private final List<Comment> comments;
@@ -143,6 +146,25 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.CommentV
                     }
                 }
             });
+
+            // 내 댓글에만 삭제 버튼 표시
+            FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
+            boolean isMyComment = currentUser != null
+                    && comment.getUserId() != null
+                    && currentUser.getUid().equals(comment.getUserId());
+            binding.commentActionDelete.setVisibility(isMyComment ? View.VISIBLE : View.GONE);
+            if (isMyComment) {
+                binding.commentActionDelete.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        if (listener != null) {
+                            listener.onDeleteClick(comment);
+                        }
+                    }
+                });
+            } else {
+                binding.commentActionDelete.setOnClickListener(null);
+            }
 
             // 좋아요 클릭
             binding.commentActionLike.setOnClickListener(new View.OnClickListener() {

@@ -1,12 +1,16 @@
 package com.example.viewit.ui.common;
 
 import android.content.Context;
+import android.graphics.drawable.ClipDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.LayerDrawable;
 import android.util.AttributeSet;
 import android.view.Gravity;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
 
 import com.example.viewit.R;
 import com.example.viewit.data.model.Rating;
@@ -23,6 +27,7 @@ public class StarRatingView extends LinearLayout {
     private static final int STAR_GAP_DP = 1;
 
     private final ImageView[] stars = new ImageView[Rating.MAX_SCORE];
+    private final ClipDrawable[] starClips = new ClipDrawable[Rating.MAX_SCORE];
 
     public StarRatingView(Context context) {
         this(context, null);
@@ -38,7 +43,19 @@ public class StarRatingView extends LinearLayout {
         int gap = dp(STAR_GAP_DP);
         for (int i = 0; i < stars.length; i++) {
             ImageView star = new ImageView(context);
-            star.setImageResource(R.drawable.ic_star_partial);
+            // 별마다 독립된 Drawable/ClipDrawable을 만들어 리소스 캐시(ConstantState)로
+            // 이전 별점의 채움 레벨이 새 별에 남지 않도록 한다.
+            Drawable empty = ContextCompat.getDrawable(context, R.drawable.ic_star_empty);
+            Drawable filled = ContextCompat.getDrawable(context, R.drawable.ic_star_filled);
+            if (empty != null && filled != null) {
+                Drawable emptyCopy = empty.mutate();
+                Drawable filledCopy = filled.mutate();
+                filledCopy.setLevel(0);
+                ClipDrawable clip = new ClipDrawable(filledCopy, Gravity.START, ClipDrawable.HORIZONTAL);
+                clip.setLevel(0);
+                star.setImageDrawable(new LayerDrawable(new Drawable[] { emptyCopy, clip }));
+                starClips[i] = clip;
+            }
             star.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
             LayoutParams params = new LayoutParams(size, size);
             if (i > 0) {
@@ -55,7 +72,11 @@ public class StarRatingView extends LinearLayout {
         double rounded = RatingFormat.roundToTenth(average);
         for (int i = 0; i < stars.length; i++) {
             double fill = Math.max(0, Math.min(1, rounded - i));
-            stars[i].setImageLevel((int) Math.round(fill * FULL_LEVEL));
+            int level = (int) Math.round(fill * FULL_LEVEL);
+            if (starClips[i] != null) {
+                starClips[i].setLevel(level);
+                stars[i].invalidate();
+            }
         }
         setContentDescription(getContext().getString(R.string.rating_average_description,
                 String.format(Locale.US, "%.1f", rounded)));
